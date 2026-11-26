@@ -1,0 +1,31 @@
+workflows:
+  atril_unsigned_ipa:
+    name: ATRIL - Unsigned IPA
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      xcode: latest
+    scripts:
+      - name: Build app for iOS device (unsigned)
+        script: |
+          set -e
+          xcodebuild \
+            -project ATRIL-IOS/ATRIL.xcodeproj \
+            -scheme ATRIL \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+      - name: Package unsigned IPA
+        script: |
+          set -e
+          APP_PATH="build/DerivedData/Build/Products/Release-iphoneos/ATRIL.app"
+          test -d "$APP_PATH"
+          mkdir -p build/Payload
+          cp -R "$APP_PATH" build/Payload/ATRIL.app
+          cd build
+          zip -qr ATRIL-unsigned.ipa Payload
+    artifacts:
+      - build/ATRIL-unsigned.ipa
