@@ -1,3 +1,4 @@
+import Accelerate
 import Foundation
 
 enum MusicStudioMath {
@@ -165,17 +166,22 @@ enum MusicStudioMath {
         )
     }
 
-    /// YIN cumulative mean normalized difference pitch detector.
-    /// Tuned for guitar/bass fundamentals (E1 ~ 41.2 Hz up to ~1200 Hz).
-    static func detectPitchYIN(samples: [Float], sampleRate: Double, rmsThreshold: Float = 0.008) -> Double? {
+    /// Hardware-accelerated (vDSP) YIN cumulative mean normalized difference pitch detector.
+    /// Tuned for guitar & bass fundamentals (E1 ~ 41.2 Hz up to ~1200 Hz) with DC removal
+    /// and harmonic octave-error rejection.
+    static func detectPitchYIN(samples: [Float], sampleRate: Double, rmsThreshold: Float = 0.006) -> Double? {
         let len = samples.count
         guard len >= 512, sampleRate > 0 else { return nil }
 
-        var sumSq: Float = 0
-        for v in samples {
-            sumSq += v * v
-        }
-        let rms = sqrtf(sumSq / Float(len))
+        // Remove DC offset and measure RMS using hardware NEON vDSP
+        var centered = samples
+        var mean: Float = 0
+        vDSP_meanv(samples, 1, &mean, vDSP_Length(len))
+        var negMean = -mean
+        vDSP_vsadd(samples, 1, &negMean, &centered, 1, vDSP_Length(len))
+
+        var rms: Float = 0
+        vDSP_rmsqv(centered, 1, &rms, vDSP_Length(len))
         guard rms >= rmsThreshold else { return nil }
 
         let halfLen = len / 2
@@ -184,23 +190,24 @@ enum MusicStudioMath {
         guard maxTau > minTau else { return nil }
 
         var diff = [Float](repeating: 0, count: maxTau + 1)
-        for tau in minTau...maxTau {
-            var acc: Float = 0
-            for i in 0..<halfLen {
-                let d = samples[i] - samples[i + tau]
-                acc += d * d
+        let windowLen = vDSP_Length(halfLen)
+        centered.withUnsafeBufferPointer { buf in
+            guard let base = buf.baseAddress else { return }
+            for tau in minTau...maxTau {
+                var dist: Float = 0
+                vDSP_distancesq(base, 1, base + tau, 1, &dist, windowLen)
+                diff[tau] = dist
             }
-            diff[tau] = acc
         }
 
-        var cmndf = [Float](repeating: 1, count: maxTau + 1)
+        var cmndf = [Float](repeating: 1.0, count: maxTau + 1)
         var runningSum: Float = 0
-        for tau in 1...maxTau {
+        for tau in minTau...maxTau {
             runningSum += diff[tau]
-            cmndf[tau] = runningSum > 0 ? (diff[tau] * Float(tau)) / runningSum : 1.0
+            cmndf[tau] = runningSum > 0 ? (diff[tau] * Float(tau - minTau + 1)) / runningSum : 1.0
         }
 
-        let threshold: Float = 0.16
+        let threshold: Float = 0.13
         var foundTau = -1
         var tau = minTau
         while tau < maxTau {
@@ -223,8 +230,26 @@ enum MusicStudioMath {
                     bestTau = t
                 }
             }
-            guard bestVal <= 0.25 else { return nil }
+            guard bestVal <= 0.21 else { return nil }
             foundTau = bestTau
+        }
+
+        // Prevent octave-up lock when 2nd harmonic is temporarily stronger (common on acoustic/bass E1 & A1)
+        let doubledApprox = foundTau * 2
+        if doubledApprox + 4 <= maxTau {
+            let low = max(minTau, Int(Double(foundTau) * 1.88))
+            let high = min(maxTau, Int(Double(foundTau) * 2.12))
+            if low <= high {
+                var subTau = low
+                var subVal = cmndf[low]
+                for t in low...high where cmndf[t] < subVal {
+                    subVal = cmndf[t]
+                    subTau = t
+                }
+                if subVal < 0.18 && subVal <= cmndf[foundTau] + 0.04 {
+                    foundTau = subTau
+                }
+            }
         }
 
         var betterTau = Double(foundTau)
@@ -234,7 +259,10 @@ enum MusicStudioMath {
             let s2 = Double(cmndf[foundTau + 1])
             let denom = 2.0 * s1 - s2 - s0
             if abs(denom) > 1e-9 {
-                betterTau = Double(foundTau) + (s2 - s0) / (2.0 * denom)
+                let shift = (s2 - s0) / (2.0 * denom)
+                if abs(shift) <= 1.0 {
+                    betterTau = Double(foundTau) + shift
+                }
             }
         }
 

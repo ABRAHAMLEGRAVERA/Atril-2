@@ -38,6 +38,7 @@
 		BE6797BC7F3257D622AF9C52 /* UniformTypeIdentifiers.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 98B3D375228CBE51BBB8AFD9 /* UniformTypeIdentifiers.framework */; };
 		3B1A149E13CA3573ED648087 /* ImageIO.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F5F0341B925AA0588C7187A3 /* ImageIO.framework */; };
 		92194426B6E0029832AB9C91 /* libsqlite3.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = EA8F9E62FB3238F8F62C2F5E /* libsqlite3.tbd */; };
+		11AA22BB33CC44DD55EE6601 /* Accelerate.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 11AA22BB33CC44DD55EE6602 /* Accelerate.framework */; };
 		F6893E453C1D125188116467 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 80076D3D60233B1B6C181067 /* Assets.xcassets */; };
 		B181DD17016ED5BA9D85E21C /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = B801DB1B0774B6CD6A8C1D12 /* LaunchScreen.storyboard */; };
 /* End PBXBuildFile section */
@@ -87,6 +88,7 @@
 		98B3D375228CBE51BBB8AFD9 /* UniformTypeIdentifiers.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UniformTypeIdentifiers.framework; path = System/Library/Frameworks/UniformTypeIdentifiers.framework; sourceTree = SDKROOT; };
 		F5F0341B925AA0588C7187A3 /* ImageIO.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ImageIO.framework; path = System/Library/Frameworks/ImageIO.framework; sourceTree = SDKROOT; };
 		EA8F9E62FB3238F8F62C2F5E /* libsqlite3.tbd */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.text-based-dylib-definition; name = libsqlite3.tbd; path = usr/lib/libsqlite3.tbd; sourceTree = SDKROOT; };
+		11AA22BB33CC44DD55EE6602 /* Accelerate.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Accelerate.framework; path = System/Library/Frameworks/Accelerate.framework; sourceTree = SDKROOT; };
 		3273D064A9008367C810E838 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = Info.plist; path = ATRIL/Info.plist; sourceTree = SOURCE_ROOT; };
 		80076D3D60233B1B6C181067 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = ATRIL/Assets.xcassets; sourceTree = SOURCE_ROOT; };
 		FEBF00F641FEDF00AA960983 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = ATRIL/Base.lproj/LaunchScreen.storyboard; sourceTree = SOURCE_ROOT; };
@@ -105,6 +107,7 @@
 				BE6797BC7F3257D622AF9C52 /* UniformTypeIdentifiers.framework in Frameworks */,
 				3B1A149E13CA3573ED648087 /* ImageIO.framework in Frameworks */,
 				92194426B6E0029832AB9C91 /* libsqlite3.tbd in Frameworks */,
+				11AA22BB33CC44DD55EE6601 /* Accelerate.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -292,6 +295,7 @@
 				98B3D375228CBE51BBB8AFD9 /* UniformTypeIdentifiers.framework */,
 				F5F0341B925AA0588C7187A3 /* ImageIO.framework */,
 				EA8F9E62FB3238F8F62C2F5E /* libsqlite3.tbd */,
+				11AA22BB33CC44DD55EE6602 /* Accelerate.framework */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";

@@ -125,6 +125,9 @@ final class MainTabBarController: UIViewController, MetronomeObserver {
         btn.tag = tag
         btn.layer.cornerRadius = 11
         btn.titleLabel?.font = .monospacedDigitSystemFont(ofSize: 13.5, weight: .semibold)
+        btn.titleLabel?.adjustsFontSizeToFitWidth = true
+        btn.titleLabel?.minimumScaleFactor = 0.78
+        btn.titleLabel?.lineBreakMode = .byTruncatingTail
         btn.addTarget(self, action: #selector(handleDockButtonTap(_:)), for: .touchUpInside)
     }
 

@@ -61,6 +61,16 @@ final class FastSheetReaderViewController: UIViewController,
         syncUI()
     }
 
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        let narrow = view.bounds.width < 430
+        let desiredAxis: NSLayoutConstraint.Axis = narrow ? .vertical : .horizontal
+        if studyContainer.axis != desiredAxis {
+            studyContainer.axis = desiredAxis
+            studyContainer.alignment = narrow ? .leading : .center
+        }
+    }
+
     deinit {
         MetronomeAudioEngine.shared.removeObserver(self)
     }
@@ -214,6 +224,7 @@ final class FastSheetReaderViewController: UIViewController,
 
             studyContainer.topAnchor.constraint(equalTo: guide.topAnchor, constant: 12),
             studyContainer.leadingAnchor.constraint(equalTo: guide.leadingAnchor, constant: 14),
+            studyContainer.trailingAnchor.constraint(lessThanOrEqualTo: closeButton.leadingAnchor, constant: -8),
 
             prevArrowButton.leadingAnchor.constraint(equalTo: guide.leadingAnchor, constant: 14),
             prevArrowButton.centerYAnchor.constraint(equalTo: view.centerYAnchor),

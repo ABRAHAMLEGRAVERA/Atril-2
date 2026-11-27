@@ -19,6 +19,8 @@ final class NotesSplitContainerViewController: UIViewController,
     private var sidebarVisibleWide: Bool = true
     private var compactShowEditor: Bool = false
     private var importingFiles: Bool = false
+    private var lastLayoutWidth: CGFloat = 0
+    private var lastCompactState: Bool?
 
     private var sidebarWidthConstraint: NSLayoutConstraint!
     private var sidebarLeadingConstraint: NSLayoutConstraint!
@@ -61,7 +63,26 @@ final class NotesSplitContainerViewController: UIViewController,
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        let w = view.bounds.width
+        guard w > 0 else { return }
+        let compact = w < 840
+        let crossedBreakpoint = (lastCompactState != nil && lastCompactState != compact)
+        if let wasCompact = lastCompactState, !wasCompact && compact && selectedNoteId != nil {
+            compactShowEditor = true
+        }
+        lastCompactState = compact
         applyAdaptiveSplitLayout()
+        if crossedBreakpoint || abs(w - lastLayoutWidth) > 20 {
+            lastLayoutWidth = w
+            let selected = allNotes.first { $0.id == selectedNoteId }
+            editorVC.configure(
+                note: selected,
+                liveMode: preferences.liveMode,
+                sidebarVisible: sidebarVisibleWide,
+                isCompactLayout: compact,
+                importingFiles: importingFiles
+            )
+        }
     }
 
     private func setupChildControllers() {

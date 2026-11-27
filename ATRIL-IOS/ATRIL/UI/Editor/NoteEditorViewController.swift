@@ -69,6 +69,10 @@ final class NoteEditorViewController: UIViewController,
 
     // Keyboard bottom inset tracking
     private var scrollBottomConstraint: NSLayoutConstraint!
+    private var docLeadingConstraint: NSLayoutConstraint!
+    private var docTrailingConstraint: NSLayoutConstraint!
+    private var rightStackTrailingConstraint: NSLayoutConstraint!
+    private let toolbarRightStack = UIStackView()
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -109,6 +113,58 @@ final class NoteEditorViewController: UIViewController,
         NotificationCenter.default.removeObserver(self)
     }
 
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        applyResponsiveMargins()
+    }
+
+    private func applyResponsiveMargins() {
+        let w = view.bounds.width
+        guard w > 0 else { return }
+        let narrow = w < 480
+        let veryNarrow = w < 380
+
+        let sidePad: CGFloat = narrow ? 14 : 24
+        if docLeadingConstraint.constant != sidePad {
+            docLeadingConstraint.constant = sidePad
+            docTrailingConstraint.constant = -sidePad
+        }
+
+        let targetSpacing: CGFloat = veryNarrow ? 5 : 8
+        if toolbarRightStack.spacing != targetSpacing {
+            toolbarRightStack.spacing = targetSpacing
+        }
+        let targetTrail: CGFloat = narrow ? -10 : -14
+        if rightStackTrailingConstraint.constant != targetTrail {
+            rightStackTrailingConstraint.constant = targetTrail
+        }
+
+        let liveTitle = veryNarrow ? "" : " En vivo"
+        if liveModeButton.title(for: .normal) != liveTitle {
+            liveModeButton.setTitle(liveTitle, for: .normal)
+            liveModeButton.contentEdgeInsets = veryNarrow
+                ? UIEdgeInsets(top: 8, left: 9, bottom: 8, right: 9)
+                : UIEdgeInsets(top: 8, left: 11, bottom: 8, right: 11)
+        }
+
+        let fileTitle: String
+        if importingFiles {
+            fileTitle = veryNarrow ? "" : " Añadiendo..."
+        } else if veryNarrow {
+            fileTitle = " +"
+        } else if isCompactLayout || narrow {
+            fileTitle = " Archivo"
+        } else {
+            fileTitle = " Añadir archivo"
+        }
+        if addFileButton.title(for: .normal) != fileTitle {
+            addFileButton.setTitle(fileTitle, for: .normal)
+            addFileButton.contentEdgeInsets = veryNarrow
+                ? UIEdgeInsets(top: 8, left: 9, bottom: 8, right: 9)
+                : UIEdgeInsets(top: 8, left: 12, bottom: 8, right: 12)
+        }
+    }
+
     // MARK: - UI Setup
 
     private func setupToolbar() {
@@ -140,12 +196,12 @@ final class NoteEditorViewController: UIViewController,
         toolbar.addSubview(sidebarToggleButton)
 
         // Right controls
-        let rightStack = UIStackView()
-        rightStack.axis = .horizontal
-        rightStack.alignment = .center
-        rightStack.spacing = 8
-        rightStack.translatesAutoresizingMaskIntoConstraints = false
-        toolbar.addSubview(rightStack)
+        toolbarRightStack.axis = .horizontal
+        toolbarRightStack.alignment = .center
+        toolbarRightStack.spacing = 8
+        toolbarRightStack.setContentCompressionResistancePriority(.required, for: .horizontal)
+        toolbarRightStack.translatesAutoresizingMaskIntoConstraints = false
+        toolbar.addSubview(toolbarRightStack)
 
         // En vivo pill
         let liveCfg = UIImage.SymbolConfiguration(pointSize: 13, weight: .semibold)
@@ -156,7 +212,7 @@ final class NoteEditorViewController: UIViewController,
         liveModeButton.layer.borderWidth = 1
         liveModeButton.contentEdgeInsets = UIEdgeInsets(top: 8, left: 11, bottom: 8, right: 11)
         liveModeButton.addTarget(self, action: #selector(handleToggleLiveTap), for: .touchUpInside)
-        rightStack.addArrangedSubview(liveModeButton)
+        toolbarRightStack.addArrangedSubview(liveModeButton)
 
         // Study BPM button
         studyToggleButton.layer.cornerRadius = 11
@@ -184,7 +240,7 @@ final class NoteEditorViewController: UIViewController,
             stStack.trailingAnchor.constraint(equalTo: studyToggleButton.trailingAnchor, constant: -10),
             stStack.centerYAnchor.constraint(equalTo: studyToggleButton.centerYAnchor)
         ])
-        rightStack.addArrangedSubview(studyToggleButton)
+        toolbarRightStack.addArrangedSubview(studyToggleButton)
 
         // Add File button
         let clipCfg = UIImage.SymbolConfiguration(pointSize: 13.5, weight: .semibold)
@@ -197,9 +253,10 @@ final class NoteEditorViewController: UIViewController,
         addFileButton.layer.cornerRadius = 11
         addFileButton.contentEdgeInsets = UIEdgeInsets(top: 8, left: 12, bottom: 8, right: 12)
         addFileButton.addTarget(self, action: #selector(handleAddFileTap), for: .touchUpInside)
-        rightStack.addArrangedSubview(addFileButton)
+        toolbarRightStack.addArrangedSubview(addFileButton)
 
         let guide = view.safeAreaLayoutGuide
+        rightStackTrailingConstraint = toolbarRightStack.trailingAnchor.constraint(equalTo: toolbar.trailingAnchor, constant: -14)
         NSLayoutConstraint.activate([
             toolbar.topAnchor.constraint(equalTo: guide.topAnchor, constant: 8),
             toolbar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
@@ -214,14 +271,15 @@ final class NoteEditorViewController: UIViewController,
             backButton.leadingAnchor.constraint(equalTo: toolbar.leadingAnchor, constant: 10),
             backButton.centerYAnchor.constraint(equalTo: toolbar.centerYAnchor),
             backButton.heightAnchor.constraint(equalToConstant: 44),
+            backButton.trailingAnchor.constraint(lessThanOrEqualTo: toolbarRightStack.leadingAnchor, constant: -6),
 
             sidebarToggleButton.leadingAnchor.constraint(equalTo: toolbar.leadingAnchor, constant: 10),
             sidebarToggleButton.centerYAnchor.constraint(equalTo: toolbar.centerYAnchor),
             sidebarToggleButton.widthAnchor.constraint(equalToConstant: 44),
             sidebarToggleButton.heightAnchor.constraint(equalToConstant: 44),
 
-            rightStack.trailingAnchor.constraint(equalTo: toolbar.trailingAnchor, constant: -14),
-            rightStack.centerYAnchor.constraint(equalTo: toolbar.centerYAnchor)
+            rightStackTrailingConstraint,
+            toolbarRightStack.centerYAnchor.constraint(equalTo: toolbar.centerYAnchor)
         ])
     }
 
@@ -273,7 +331,9 @@ final class NoteEditorViewController: UIViewController,
         studySlider.thumbTintColor = AtrilColors.gold
         studySlider.addTarget(self, action: #selector(handleStudySliderChanged), for: .valueChanged)
         studySlider.translatesAutoresizingMaskIntoConstraints = false
-        studySlider.widthAnchor.constraint(greaterThanOrEqualToConstant: 120).isActive = true
+        let sliderMinW = studySlider.widthAnchor.constraint(greaterThanOrEqualToConstant: 64)
+        sliderMinW.priority = .defaultHigh
+        sliderMinW.isActive = true
         studySlider.widthAnchor.constraint(lessThanOrEqualToConstant: 280).isActive = true
 
         let row1 = UIStackView(arrangedSubviews: [leftRow1, UIView(), studySlider])
@@ -389,8 +449,13 @@ final class NoteEditorViewController: UIViewController,
         scrollBottomConstraint = scrollView.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         let widthCap = contentContainer.widthAnchor.constraint(lessThanOrEqualToConstant: 740)
         widthCap.priority = .required
+        let paneCap = contentContainer.widthAnchor.constraint(lessThanOrEqualTo: scrollView.frameLayoutGuide.widthAnchor)
+        paneCap.priority = .required
         let fullWidth = contentContainer.widthAnchor.constraint(equalTo: scrollView.frameLayoutGuide.widthAnchor)
         fullWidth.priority = .defaultHigh
+
+        docLeadingConstraint = docStack.leadingAnchor.constraint(equalTo: contentContainer.leadingAnchor, constant: 24)
+        docTrailingConstraint = docStack.trailingAnchor.constraint(equalTo: contentContainer.trailingAnchor, constant: -24)
 
         NSLayoutConstraint.activate([
             scrollView.topAnchor.constraint(equalTo: studyStrip.bottomAnchor),
@@ -398,16 +463,18 @@ final class NoteEditorViewController: UIViewController,
             scrollView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             scrollBottomConstraint,
 
+            scrollView.contentLayoutGuide.widthAnchor.constraint(equalTo: scrollView.frameLayoutGuide.widthAnchor),
             contentContainer.topAnchor.constraint(equalTo: scrollView.contentLayoutGuide.topAnchor),
             contentContainer.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor),
             contentContainer.centerXAnchor.constraint(equalTo: scrollView.frameLayoutGuide.centerXAnchor),
             widthCap,
+            paneCap,
             fullWidth,
 
-            docStack.topAnchor.constraint(equalTo: contentContainer.topAnchor, constant: 22),
+            docStack.topAnchor.constraint(equalTo: contentContainer.topAnchor, constant: 20),
             docStack.bottomAnchor.constraint(equalTo: contentContainer.bottomAnchor, constant: -60),
-            docStack.leadingAnchor.constraint(equalTo: contentContainer.leadingAnchor, constant: 24),
-            docStack.trailingAnchor.constraint(equalTo: contentContainer.trailingAnchor, constant: -24)
+            docLeadingConstraint,
+            docTrailingConstraint
         ])
     }
 
@@ -479,7 +546,7 @@ final class NoteEditorViewController: UIViewController,
 
         addFileButton.isEnabled = !importingFiles
         addFileButton.alpha = importingFiles ? 0.55 : 1.0
-        addFileButton.setTitle(importingFiles ? " Añadiendo..." : (isCompactLayout ? " Archivo" : " Añadir archivo"), for: .normal)
+        applyResponsiveMargins()
 
         syncMetronomeUI()
 

@@ -29,6 +29,10 @@ final class ClickViewController: UIViewController, MetronomeObserver {
     private let hintLabel = UILabel()
 
     private let adaptiveGrid = UIStackView()
+    private let titleLbl = UILabel()
+    private var headerLeading: NSLayoutConstraint!
+    private var headerTrailing: NSLayoutConstraint!
+    private var gridFillW: NSLayoutConstraint!
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -44,6 +48,22 @@ final class ClickViewController: UIViewController, MetronomeObserver {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        let w = view.bounds.width
+        guard w > 0 else { return }
+        let narrow = w < 440
+        let targetTitle = narrow ? "Click" : "Metrónomo · Click"
+        if titleLbl.text != targetTitle { titleLbl.text = targetTitle }
+        let targetLead: CGFloat = narrow ? 12 : 20
+        if headerLeading.constant != targetLead {
+            headerLeading.constant = targetLead
+            headerTrailing.constant = -targetLead
+        }
+        let targetFill: CGFloat = narrow ? -24 : -40
+        if gridFillW.constant != targetFill { gridFillW.constant = targetFill }
+        let targetSize: CGFloat = narrow ? 58 : 72
+        if bpmValueLabel.font.pointSize != targetSize {
+            bpmValueLabel.font = .monospacedDigitSystemFont(ofSize: targetSize, weight: .bold)
+        }
     }
 
     func setLiveMode(_ live: Bool) {
@@ -65,10 +85,10 @@ final class ClickViewController: UIViewController, MetronomeObserver {
         headerSep.translatesAutoresizingMaskIntoConstraints = false
         header.addSubview(headerSep)
 
-        let titleLbl = UILabel()
         titleLbl.text = "Metrónomo · Click"
         titleLbl.font = .systemFont(ofSize: 17, weight: .semibold)
         titleLbl.textColor = AtrilColors.textPrimary
+        titleLbl.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         titleLbl.translatesAutoresizingMaskIntoConstraints = false
         header.addSubview(titleLbl)
 
@@ -92,6 +112,7 @@ final class ClickViewController: UIViewController, MetronomeObserver {
         headerRight.axis = .horizontal
         headerRight.alignment = .center
         headerRight.spacing = 12
+        headerRight.setContentCompressionResistancePriority(.required, for: .horizontal)
         headerRight.translatesAutoresizingMaskIntoConstraints = false
         header.addSubview(headerRight)
 
@@ -101,6 +122,8 @@ final class ClickViewController: UIViewController, MetronomeObserver {
         view.addSubview(scrollView)
 
         let guide = view.safeAreaLayoutGuide
+        headerLeading = titleLbl.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 20)
+        headerTrailing = headerRight.trailingAnchor.constraint(equalTo: header.trailingAnchor, constant: -20)
         NSLayoutConstraint.activate([
             header.topAnchor.constraint(equalTo: guide.topAnchor, constant: 8),
             header.leadingAnchor.constraint(equalTo: view.leadingAnchor),
@@ -112,10 +135,11 @@ final class ClickViewController: UIViewController, MetronomeObserver {
             headerSep.bottomAnchor.constraint(equalTo: header.bottomAnchor),
             headerSep.heightAnchor.constraint(equalToConstant: 1),
 
-            titleLbl.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 20),
+            headerLeading,
             titleLbl.centerYAnchor.constraint(equalTo: header.centerYAnchor),
+            titleLbl.trailingAnchor.constraint(lessThanOrEqualTo: headerRight.leadingAnchor, constant: -8),
 
-            headerRight.trailingAnchor.constraint(equalTo: header.trailingAnchor, constant: -20),
+            headerTrailing,
             headerRight.centerYAnchor.constraint(equalTo: header.centerYAnchor),
 
             scrollView.topAnchor.constraint(equalTo: header.bottomAnchor),
@@ -350,8 +374,8 @@ final class ClickViewController: UIViewController, MetronomeObserver {
 
         let maxW = adaptiveGrid.widthAnchor.constraint(lessThanOrEqualToConstant: 860)
         maxW.priority = .required
-        let fillW = adaptiveGrid.widthAnchor.constraint(equalTo: holder.widthAnchor, constant: -40)
-        fillW.priority = .defaultHigh
+        gridFillW = adaptiveGrid.widthAnchor.constraint(equalTo: holder.widthAnchor, constant: -40)
+        gridFillW.priority = .defaultHigh
 
         NSLayoutConstraint.activate([
             holder.topAnchor.constraint(equalTo: scrollView.contentLayoutGuide.topAnchor),
@@ -363,10 +387,11 @@ final class ClickViewController: UIViewController, MetronomeObserver {
 
             adaptiveGrid.centerXAnchor.constraint(equalTo: holder.centerXAnchor),
             adaptiveGrid.centerYAnchor.constraint(equalTo: holder.centerYAnchor),
-            adaptiveGrid.topAnchor.constraint(greaterThanOrEqualTo: holder.topAnchor, constant: 24),
-            adaptiveGrid.bottomAnchor.constraint(lessThanOrEqualTo: holder.bottomAnchor, constant: -24),
+            adaptiveGrid.topAnchor.constraint(greaterThanOrEqualTo: holder.topAnchor, constant: 20),
+            adaptiveGrid.bottomAnchor.constraint(lessThanOrEqualTo: holder.bottomAnchor, constant: -20),
+            adaptiveGrid.widthAnchor.constraint(lessThanOrEqualTo: holder.widthAnchor, constant: -16),
             maxW,
-            fillW
+            gridFillW
         ])
     }
 

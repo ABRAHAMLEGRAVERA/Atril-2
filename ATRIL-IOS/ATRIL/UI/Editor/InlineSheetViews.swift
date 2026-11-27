@@ -27,6 +27,8 @@ final class InlineImageSheetView: UIView {
         imageView.contentMode = .scaleAspectFit
         imageView.backgroundColor = .white
         imageView.isUserInteractionEnabled = true
+        imageView.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        imageView.setContentHuggingPriority(.defaultLow, for: .horizontal)
         imageView.translatesAutoresizingMaskIntoConstraints = false
         let tap = UITapGestureRecognizer(target: self, action: #selector(handleTap))
         imageView.addGestureRecognizer(tap)
@@ -78,7 +80,7 @@ final class InlineImageSheetView: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         let w = bounds.width
-        if w > 80 && abs(w - loadedWidth) > 24 {
+        if w > 80 && abs(w - loadedWidth) > 12 {
             loadedWidth = w
             loadImage(targetWidth: w)
         }
@@ -154,6 +156,8 @@ final class InlinePdfSheetView: UIView {
             iv.layer.cornerRadius = 12
             iv.clipsToBounds = true
             iv.isUserInteractionEnabled = true
+            iv.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+            iv.setContentHuggingPriority(.defaultLow, for: .horizontal)
             iv.tag = p
             iv.translatesAutoresizingMaskIntoConstraints = false
 
@@ -201,7 +205,7 @@ final class InlinePdfSheetView: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         let w = bounds.width
-        if w > 80 && abs(w - loadedWidth) > 24 {
+        if w > 80 && abs(w - loadedWidth) > 12 {
             loadedWidth = w
             renderPages(targetWidth: w)
         }
