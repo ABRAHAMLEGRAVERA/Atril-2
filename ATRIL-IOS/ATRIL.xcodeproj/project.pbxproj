@@ -1,0 +1,616 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 55;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		D1193A557D8FAF49CDE41979 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08B78C6CAB6383635A64B608 /* AppDelegate.swift */; };
+		5A1FDF0C5AAC34F10CDE6B6B /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32D1D7872D0E0847AFE41D3A /* SceneDelegate.swift */; };
+		878B0E8F760400122CBA1688 /* MetronomeAudioEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA9271BFCFD3E84BA5C20800 /* MetronomeAudioEngine.swift */; };
+		45E886019728EF66D0D47D5F /* TunerAudioEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BCFD2980AD9FD9B77809FEB /* TunerAudioEngine.swift */; };
+		5743A7341841F17FDC241783 /* MusicStudioMath.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F093717787F71DD2694F3DD /* MusicStudioMath.swift */; };
+		142D332DF017D284527C9A40 /* NoteLogic.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87532F3909BA08C0AE6664DE /* NoteLogic.swift */; };
+		57D0125040E1F1DC8A5C413B /* MusicModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCDE11DF66702D14DEADB1E6 /* MusicModels.swift */; };
+		E440F0B8368EB1F370056AD4 /* AtrilRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6B1F0DFD5C7A54F54C8C4F4 /* AtrilRepository.swift */; };
+		E3D0AD263F0F47E9D254C392 /* AtrilSQLiteStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36D55869A910D2364DB07A42 /* AtrilSQLiteStore.swift */; };
+		E9FBB71E44A45D15BE0FC12C /* SamplePdfGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE3AEC24A103402D8EBAFC4B /* SamplePdfGenerator.swift */; };
+		9C6232DAD835D0FA077D18CC /* ZipArchiveCodec.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8EBF7C414AB426148E7DF06B /* ZipArchiveCodec.swift */; };
+		AC87DF373B6E88860AE0DE2C /* BackupViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 089EF74B2BB0F5E6C2D5001A /* BackupViewController.swift */; };
+		9DBDFB92A2D49B1EB321C9A1 /* ClickViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F5AF9CF3CC87E6E1EA6BF83 /* ClickViewController.swift */; };
+		A70831DA1469079894F62FF1 /* InlineSheetViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAABAE25AAB9ED5AF7EA2EBC /* InlineSheetViews.swift */; };
+		365E878E4970BB495101C671 /* InlineTextBlockView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 555269FF9D72B0E5A463532E /* InlineTextBlockView.swift */; };
+		D46756984DD7361F28709F6E /* NoteEditorViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3A53C36C1077641AF9CC2C9 /* NoteEditorViewController.swift */; };
+		4A953D0E3718576BD4046475 /* MainTabBarController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C014796FF0EB535AA3A249E /* MainTabBarController.swift */; };
+		76F72AD1DA5F23A43312D946 /* NotesSplitContainerViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B012126953E8F7E12146B141 /* NotesSplitContainerViewController.swift */; };
+		22357CBBC83A57D3BEEDFBF0 /* FastSheetReaderViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81D84063C47213DD83C53B16 /* FastSheetReaderViewController.swift */; };
+		6D3488E2B31A7CD62CAE7B0A /* NoteRowCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6470D3DA907851F309356AB /* NoteRowCell.swift */; };
+		0DD148E66A2D5DD26772B820 /* NotesListViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5699EEAA586FA3FE2D323ABC /* NotesListViewController.swift */; };
+		A7881A770BF84B023DC38C5C /* AtrilTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80DAE4E3EE1187B9C5474825 /* AtrilTheme.swift */; };
+		67E36CBA1DC5421DE7A56001 /* TunerViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F8753327EA96FB7859009A1 /* TunerViewController.swift */; };
+		370DEB710E1274F71E7C05B1 /* AtrilCoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0EB08265366779EB4E1AADF2 /* AtrilCoreTests.swift */; };
+		E70827E83C0EC112956A9BBB /* UIKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = BFDB97D56F543F5888AEC832 /* UIKit.framework */; };
+		9CAE9E975C65E2014CA06581 /* PDFKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 3C0608743427D4A771A6057C /* PDFKit.framework */; };
+		E5592AFFB5A9027DD5A8FB44 /* AVFoundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A07F6C3E439A3B7059ED9D60 /* AVFoundation.framework */; };
+		62C606D3A569473402675153 /* PhotosUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A84F85455E6F8B78346666B5 /* PhotosUI.framework */; };
+		09655EF7EBFDF70FD1A65ED1 /* Compression.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 37B9B55B626927B591740638 /* Compression.framework */; };
+		BE6797BC7F3257D622AF9C52 /* UniformTypeIdentifiers.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 98B3D375228CBE51BBB8AFD9 /* UniformTypeIdentifiers.framework */; };
+		3B1A149E13CA3573ED648087 /* ImageIO.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F5F0341B925AA0588C7187A3 /* ImageIO.framework */; };
+		92194426B6E0029832AB9C91 /* libsqlite3.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = EA8F9E62FB3238F8F62C2F5E /* libsqlite3.tbd */; };
+		F6893E453C1D125188116467 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 80076D3D60233B1B6C181067 /* Assets.xcassets */; };
+		B181DD17016ED5BA9D85E21C /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = B801DB1B0774B6CD6A8C1D12 /* LaunchScreen.storyboard */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		68FA37917432A0A1D9E0A8D1 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 5C4C1B9898489F9290B79213 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C9F45524962D088FBA96DA08;
+			remoteInfo = ATRIL;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		D9730C12B890D116AC692E1F /* ATRIL.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ATRIL.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		F430BB78B06133F7836B60AB /* ATRILTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ATRILTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		08B78C6CAB6383635A64B608 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppDelegate.swift; path = ATRIL/App/AppDelegate.swift; sourceTree = SOURCE_ROOT; };
+		32D1D7872D0E0847AFE41D3A /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SceneDelegate.swift; path = ATRIL/App/SceneDelegate.swift; sourceTree = SOURCE_ROOT; };
+		FA9271BFCFD3E84BA5C20800 /* MetronomeAudioEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MetronomeAudioEngine.swift; path = ATRIL/Audio/MetronomeAudioEngine.swift; sourceTree = SOURCE_ROOT; };
+		7BCFD2980AD9FD9B77809FEB /* TunerAudioEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TunerAudioEngine.swift; path = ATRIL/Audio/TunerAudioEngine.swift; sourceTree = SOURCE_ROOT; };
+		7F093717787F71DD2694F3DD /* MusicStudioMath.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MusicStudioMath.swift; path = ATRIL/Logic/MusicStudioMath.swift; sourceTree = SOURCE_ROOT; };
+		87532F3909BA08C0AE6664DE /* NoteLogic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = NoteLogic.swift; path = ATRIL/Logic/NoteLogic.swift; sourceTree = SOURCE_ROOT; };
+		CCDE11DF66702D14DEADB1E6 /* MusicModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MusicModels.swift; path = ATRIL/Models/MusicModels.swift; sourceTree = SOURCE_ROOT; };
+		F6B1F0DFD5C7A54F54C8C4F4 /* AtrilRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AtrilRepository.swift; path = ATRIL/Storage/AtrilRepository.swift; sourceTree = SOURCE_ROOT; };
+		36D55869A910D2364DB07A42 /* AtrilSQLiteStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AtrilSQLiteStore.swift; path = ATRIL/Storage/AtrilSQLiteStore.swift; sourceTree = SOURCE_ROOT; };
+		EE3AEC24A103402D8EBAFC4B /* SamplePdfGenerator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SamplePdfGenerator.swift; path = ATRIL/Storage/SamplePdfGenerator.swift; sourceTree = SOURCE_ROOT; };
+		8EBF7C414AB426148E7DF06B /* ZipArchiveCodec.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ZipArchiveCodec.swift; path = ATRIL/Storage/ZipArchiveCodec.swift; sourceTree = SOURCE_ROOT; };
+		089EF74B2BB0F5E6C2D5001A /* BackupViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BackupViewController.swift; path = ATRIL/UI/Backup/BackupViewController.swift; sourceTree = SOURCE_ROOT; };
+		9F5AF9CF3CC87E6E1EA6BF83 /* ClickViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ClickViewController.swift; path = ATRIL/UI/Click/ClickViewController.swift; sourceTree = SOURCE_ROOT; };
+		BAABAE25AAB9ED5AF7EA2EBC /* InlineSheetViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = InlineSheetViews.swift; path = ATRIL/UI/Editor/InlineSheetViews.swift; sourceTree = SOURCE_ROOT; };
+		555269FF9D72B0E5A463532E /* InlineTextBlockView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = InlineTextBlockView.swift; path = ATRIL/UI/Editor/InlineTextBlockView.swift; sourceTree = SOURCE_ROOT; };
+		A3A53C36C1077641AF9CC2C9 /* NoteEditorViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = NoteEditorViewController.swift; path = ATRIL/UI/Editor/NoteEditorViewController.swift; sourceTree = SOURCE_ROOT; };
+		0C014796FF0EB535AA3A249E /* MainTabBarController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MainTabBarController.swift; path = ATRIL/UI/Main/MainTabBarController.swift; sourceTree = SOURCE_ROOT; };
+		B012126953E8F7E12146B141 /* NotesSplitContainerViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = NotesSplitContainerViewController.swift; path = ATRIL/UI/Main/NotesSplitContainerViewController.swift; sourceTree = SOURCE_ROOT; };
+		81D84063C47213DD83C53B16 /* FastSheetReaderViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = FastSheetReaderViewController.swift; path = ATRIL/UI/Reader/FastSheetReaderViewController.swift; sourceTree = SOURCE_ROOT; };
+		E6470D3DA907851F309356AB /* NoteRowCell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = NoteRowCell.swift; path = ATRIL/UI/Sidebar/NoteRowCell.swift; sourceTree = SOURCE_ROOT; };
+		5699EEAA586FA3FE2D323ABC /* NotesListViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = NotesListViewController.swift; path = ATRIL/UI/Sidebar/NotesListViewController.swift; sourceTree = SOURCE_ROOT; };
+		80DAE4E3EE1187B9C5474825 /* AtrilTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AtrilTheme.swift; path = ATRIL/UI/Theme/AtrilTheme.swift; sourceTree = SOURCE_ROOT; };
+		8F8753327EA96FB7859009A1 /* TunerViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TunerViewController.swift; path = ATRIL/UI/Tuner/TunerViewController.swift; sourceTree = SOURCE_ROOT; };
+		0EB08265366779EB4E1AADF2 /* AtrilCoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AtrilCoreTests.swift; path = ATRILTests/AtrilCoreTests.swift; sourceTree = SOURCE_ROOT; };
+		BFDB97D56F543F5888AEC832 /* UIKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UIKit.framework; path = System/Library/Frameworks/UIKit.framework; sourceTree = SDKROOT; };
+		3C0608743427D4A771A6057C /* PDFKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = PDFKit.framework; path = System/Library/Frameworks/PDFKit.framework; sourceTree = SDKROOT; };
+		A07F6C3E439A3B7059ED9D60 /* AVFoundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AVFoundation.framework; path = System/Library/Frameworks/AVFoundation.framework; sourceTree = SDKROOT; };
+		A84F85455E6F8B78346666B5 /* PhotosUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = PhotosUI.framework; path = System/Library/Frameworks/PhotosUI.framework; sourceTree = SDKROOT; };
+		37B9B55B626927B591740638 /* Compression.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Compression.framework; path = System/Library/Frameworks/Compression.framework; sourceTree = SDKROOT; };
+		98B3D375228CBE51BBB8AFD9 /* UniformTypeIdentifiers.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UniformTypeIdentifiers.framework; path = System/Library/Frameworks/UniformTypeIdentifiers.framework; sourceTree = SDKROOT; };
+		F5F0341B925AA0588C7187A3 /* ImageIO.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ImageIO.framework; path = System/Library/Frameworks/ImageIO.framework; sourceTree = SDKROOT; };
+		EA8F9E62FB3238F8F62C2F5E /* libsqlite3.tbd */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.text-based-dylib-definition; name = libsqlite3.tbd; path = usr/lib/libsqlite3.tbd; sourceTree = SDKROOT; };
+		3273D064A9008367C810E838 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = Info.plist; path = ATRIL/Info.plist; sourceTree = SOURCE_ROOT; };
+		80076D3D60233B1B6C181067 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = ATRIL/Assets.xcassets; sourceTree = SOURCE_ROOT; };
+		FEBF00F641FEDF00AA960983 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = ATRIL/Base.lproj/LaunchScreen.storyboard; sourceTree = SOURCE_ROOT; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		61D85E48ABD4C58BF0072A49 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E70827E83C0EC112956A9BBB /* UIKit.framework in Frameworks */,
+				9CAE9E975C65E2014CA06581 /* PDFKit.framework in Frameworks */,
+				E5592AFFB5A9027DD5A8FB44 /* AVFoundation.framework in Frameworks */,
+				62C606D3A569473402675153 /* PhotosUI.framework in Frameworks */,
+				09655EF7EBFDF70FD1A65ED1 /* Compression.framework in Frameworks */,
+				BE6797BC7F3257D622AF9C52 /* UniformTypeIdentifiers.framework in Frameworks */,
+				3B1A149E13CA3573ED648087 /* ImageIO.framework in Frameworks */,
+				92194426B6E0029832AB9C91 /* libsqlite3.tbd in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BDB1585F086E0051945D3034 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		3C9D7F1ECE6B1C2C05B9A223 = {
+			isa = PBXGroup;
+			children = (
+				FDBDEEC77EA1DB023A30F615 /* ATRIL */,
+				616A58DA5262901E63F04149 /* ATRILTests */,
+				004036F861A043F4DFC8035E /* Frameworks */,
+				5ADE8A4128725EB9150C196B /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		FDBDEEC77EA1DB023A30F615 /* ATRIL */ = {
+			isa = PBXGroup;
+			children = (
+				47D8089A8153ECD49A9AA60F /* App */,
+				16350E38A59CA8549D2FCE28 /* Audio */,
+				A36D5EEA1767BC0FAAA6391B /* Logic */,
+				ED4C4F4838BE6877B7A79F3D /* Models */,
+				0B2D3E1C873EEBB61A6E83E6 /* Storage */,
+				C4CA6B756939E8013B99C0FB /* UI */,
+				80076D3D60233B1B6C181067 /* Assets.xcassets */,
+				B801DB1B0774B6CD6A8C1D12 /* LaunchScreen.storyboard */,
+				3273D064A9008367C810E838 /* Info.plist */,
+			);
+			name = ATRIL;
+			sourceTree = "<group>";
+		};
+		47D8089A8153ECD49A9AA60F /* App */ = {
+			isa = PBXGroup;
+			children = (
+				08B78C6CAB6383635A64B608 /* AppDelegate.swift */,
+				32D1D7872D0E0847AFE41D3A /* SceneDelegate.swift */,
+			);
+			name = App;
+			sourceTree = "<group>";
+		};
+		16350E38A59CA8549D2FCE28 /* Audio */ = {
+			isa = PBXGroup;
+			children = (
+				FA9271BFCFD3E84BA5C20800 /* MetronomeAudioEngine.swift */,
+				7BCFD2980AD9FD9B77809FEB /* TunerAudioEngine.swift */,
+			);
+			name = Audio;
+			sourceTree = "<group>";
+		};
+		A36D5EEA1767BC0FAAA6391B /* Logic */ = {
+			isa = PBXGroup;
+			children = (
+				7F093717787F71DD2694F3DD /* MusicStudioMath.swift */,
+				87532F3909BA08C0AE6664DE /* NoteLogic.swift */,
+			);
+			name = Logic;
+			sourceTree = "<group>";
+		};
+		ED4C4F4838BE6877B7A79F3D /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				CCDE11DF66702D14DEADB1E6 /* MusicModels.swift */,
+			);
+			name = Models;
+			sourceTree = "<group>";
+		};
+		0B2D3E1C873EEBB61A6E83E6 /* Storage */ = {
+			isa = PBXGroup;
+			children = (
+				F6B1F0DFD5C7A54F54C8C4F4 /* AtrilRepository.swift */,
+				36D55869A910D2364DB07A42 /* AtrilSQLiteStore.swift */,
+				EE3AEC24A103402D8EBAFC4B /* SamplePdfGenerator.swift */,
+				8EBF7C414AB426148E7DF06B /* ZipArchiveCodec.swift */,
+			);
+			name = Storage;
+			sourceTree = "<group>";
+		};
+		C5BC2D4A683FAE46195175F9 /* Backup */ = {
+			isa = PBXGroup;
+			children = (
+				089EF74B2BB0F5E6C2D5001A /* BackupViewController.swift */,
+			);
+			name = Backup;
+			sourceTree = "<group>";
+		};
+		F4FC59A7BA04B6282E93EFBD /* Click */ = {
+			isa = PBXGroup;
+			children = (
+				9F5AF9CF3CC87E6E1EA6BF83 /* ClickViewController.swift */,
+			);
+			name = Click;
+			sourceTree = "<group>";
+		};
+		941FAD870003A3B1A94B7D1E /* Editor */ = {
+			isa = PBXGroup;
+			children = (
+				BAABAE25AAB9ED5AF7EA2EBC /* InlineSheetViews.swift */,
+				555269FF9D72B0E5A463532E /* InlineTextBlockView.swift */,
+				A3A53C36C1077641AF9CC2C9 /* NoteEditorViewController.swift */,
+			);
+			name = Editor;
+			sourceTree = "<group>";
+		};
+		5CBE9882499069173B0FE9E9 /* Main */ = {
+			isa = PBXGroup;
+			children = (
+				0C014796FF0EB535AA3A249E /* MainTabBarController.swift */,
+				B012126953E8F7E12146B141 /* NotesSplitContainerViewController.swift */,
+			);
+			name = Main;
+			sourceTree = "<group>";
+		};
+		E5D846A1DF4BCEF30615E1DA /* Reader */ = {
+			isa = PBXGroup;
+			children = (
+				81D84063C47213DD83C53B16 /* FastSheetReaderViewController.swift */,
+			);
+			name = Reader;
+			sourceTree = "<group>";
+		};
+		829F48B9D613EA340FF4A93D /* Sidebar */ = {
+			isa = PBXGroup;
+			children = (
+				E6470D3DA907851F309356AB /* NoteRowCell.swift */,
+				5699EEAA586FA3FE2D323ABC /* NotesListViewController.swift */,
+			);
+			name = Sidebar;
+			sourceTree = "<group>";
+		};
+		ABA583ECA3568F5C2EA73EDC /* Theme */ = {
+			isa = PBXGroup;
+			children = (
+				80DAE4E3EE1187B9C5474825 /* AtrilTheme.swift */,
+			);
+			name = Theme;
+			sourceTree = "<group>";
+		};
+		1323A4AE0743E58227F06EE8 /* Tuner */ = {
+			isa = PBXGroup;
+			children = (
+				8F8753327EA96FB7859009A1 /* TunerViewController.swift */,
+			);
+			name = Tuner;
+			sourceTree = "<group>";
+		};
+		C4CA6B756939E8013B99C0FB /* UI */ = {
+			isa = PBXGroup;
+			children = (
+				C5BC2D4A683FAE46195175F9 /* Backup */,
+				F4FC59A7BA04B6282E93EFBD /* Click */,
+				941FAD870003A3B1A94B7D1E /* Editor */,
+				5CBE9882499069173B0FE9E9 /* Main */,
+				E5D846A1DF4BCEF30615E1DA /* Reader */,
+				829F48B9D613EA340FF4A93D /* Sidebar */,
+				ABA583ECA3568F5C2EA73EDC /* Theme */,
+				1323A4AE0743E58227F06EE8 /* Tuner */,
+			);
+			name = UI;
+			sourceTree = "<group>";
+		};
+		616A58DA5262901E63F04149 /* ATRILTests */ = {
+			isa = PBXGroup;
+			children = (
+				0EB08265366779EB4E1AADF2 /* AtrilCoreTests.swift */,
+			);
+			name = ATRILTests;
+			sourceTree = "<group>";
+		};
+		004036F861A043F4DFC8035E /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				BFDB97D56F543F5888AEC832 /* UIKit.framework */,
+				3C0608743427D4A771A6057C /* PDFKit.framework */,
+				A07F6C3E439A3B7059ED9D60 /* AVFoundation.framework */,
+				A84F85455E6F8B78346666B5 /* PhotosUI.framework */,
+				37B9B55B626927B591740638 /* Compression.framework */,
+				98B3D375228CBE51BBB8AFD9 /* UniformTypeIdentifiers.framework */,
+				F5F0341B925AA0588C7187A3 /* ImageIO.framework */,
+				EA8F9E62FB3238F8F62C2F5E /* libsqlite3.tbd */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		5ADE8A4128725EB9150C196B /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				D9730C12B890D116AC692E1F /* ATRIL.app */,
+				F430BB78B06133F7836B60AB /* ATRILTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		C9F45524962D088FBA96DA08 /* ATRIL */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 167DB007BBECE054C32556F9 /* Build configuration list for PBXNativeTarget "ATRIL" */;
+			buildPhases = (
+				AD7F4DA0D2B5600DAD6CC1D4 /* Sources */,
+				61D85E48ABD4C58BF0072A49 /* Frameworks */,
+				1D1DCE0D308435F6082AAF5E /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ATRIL;
+			productName = ATRIL;
+			productReference = D9730C12B890D116AC692E1F /* ATRIL.app */;
+			productType = "com.apple.product-type.application";
+		};
+		8F7F0C9097471E70AAAA241B /* ATRILTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4BCA38363EA2CC644FDCA7B3 /* Build configuration list for PBXNativeTarget "ATRILTests" */;
+			buildPhases = (
+				1FA4E77828DDBF15430D46A4 /* Sources */,
+				BDB1585F086E0051945D3034 /* Frameworks */,
+				8E9974504FFC33419C345914 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				9CEA0358C34850B01C359D33 /* PBXTargetDependency */,
+			);
+			name = ATRILTests;
+			productName = ATRILTests;
+			productReference = F430BB78B06133F7836B60AB /* ATRILTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		5C4C1B9898489F9290B79213 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1500;
+				LastUpgradeCheck = 1500;
+				TargetAttributes = {
+					C9F45524962D088FBA96DA08 = {
+						CreatedOnToolsVersion = 15.0;
+					};
+					8F7F0C9097471E70AAAA241B = {
+						CreatedOnToolsVersion = 15.0;
+						TestTargetID = C9F45524962D088FBA96DA08;
+					};
+				};
+			};
+			buildConfigurationList = ABB93FBCC15575B117D00B01 /* Build configuration list for PBXProject "ATRIL" */;
+			compatibilityVersion = "Xcode 13.0";
+			developmentRegion = es;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				es,
+				en,
+				Base,
+			);
+			mainGroup = 3C9D7F1ECE6B1C2C05B9A223;
+			productRefGroup = 5ADE8A4128725EB9150C196B /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				C9F45524962D088FBA96DA08 /* ATRIL */,
+				8F7F0C9097471E70AAAA241B /* ATRILTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		1D1DCE0D308435F6082AAF5E /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B181DD17016ED5BA9D85E21C /* LaunchScreen.storyboard in Resources */,
+				F6893E453C1D125188116467 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8E9974504FFC33419C345914 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		AD7F4DA0D2B5600DAD6CC1D4 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D1193A557D8FAF49CDE41979 /* AppDelegate.swift in Sources */,
+				5A1FDF0C5AAC34F10CDE6B6B /* SceneDelegate.swift in Sources */,
+				878B0E8F760400122CBA1688 /* MetronomeAudioEngine.swift in Sources */,
+				45E886019728EF66D0D47D5F /* TunerAudioEngine.swift in Sources */,
+				5743A7341841F17FDC241783 /* MusicStudioMath.swift in Sources */,
+				142D332DF017D284527C9A40 /* NoteLogic.swift in Sources */,
+				57D0125040E1F1DC8A5C413B /* MusicModels.swift in Sources */,
+				E440F0B8368EB1F370056AD4 /* AtrilRepository.swift in Sources */,
+				E3D0AD263F0F47E9D254C392 /* AtrilSQLiteStore.swift in Sources */,
+				E9FBB71E44A45D15BE0FC12C /* SamplePdfGenerator.swift in Sources */,
+				9C6232DAD835D0FA077D18CC /* ZipArchiveCodec.swift in Sources */,
+				AC87DF373B6E88860AE0DE2C /* BackupViewController.swift in Sources */,
+				9DBDFB92A2D49B1EB321C9A1 /* ClickViewController.swift in Sources */,
+				A70831DA1469079894F62FF1 /* InlineSheetViews.swift in Sources */,
+				365E878E4970BB495101C671 /* InlineTextBlockView.swift in Sources */,
+				D46756984DD7361F28709F6E /* NoteEditorViewController.swift in Sources */,
+				4A953D0E3718576BD4046475 /* MainTabBarController.swift in Sources */,
+				76F72AD1DA5F23A43312D946 /* NotesSplitContainerViewController.swift in Sources */,
+				22357CBBC83A57D3BEEDFBF0 /* FastSheetReaderViewController.swift in Sources */,
+				6D3488E2B31A7CD62CAE7B0A /* NoteRowCell.swift in Sources */,
+				0DD148E66A2D5DD26772B820 /* NotesListViewController.swift in Sources */,
+				A7881A770BF84B023DC38C5C /* AtrilTheme.swift in Sources */,
+				67E36CBA1DC5421DE7A56001 /* TunerViewController.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		1FA4E77828DDBF15430D46A4 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				370DEB710E1274F71E7C05B1 /* AtrilCoreTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		9CEA0358C34850B01C359D33 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C9F45524962D088FBA96DA08 /* ATRIL */;
+			targetProxy = 68FA37917432A0A1D9E0A8D1 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin PBXVariantGroup section */
+		B801DB1B0774B6CD6A8C1D12 /* LaunchScreen.storyboard */ = {
+			isa = PBXVariantGroup;
+			children = (
+				FEBF00F641FEDF00AA960983 /* Base */,
+			);
+			name = LaunchScreen.storyboard;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
+
+/* Begin XCBuildConfiguration section */
+		1FED524C8B04046D95A49F5E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		C944C36534F482C26DC2BC17 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				MTL_FAST_MATH = YES;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		4A9931F8A31124B4A7C64045 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = ATRIL/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.atril.ios;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		08DDB5E5ADF7E570F909C7D6 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = ATRIL/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.atril.ios;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		8A66E753F58E6027A9489477 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.atril.iosTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ATRIL.app/ATRIL";
+			};
+			name = Debug;
+		};
+		1D4A765C8801E7BBCB685CA5 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.atril.iosTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ATRIL.app/ATRIL";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		ABB93FBCC15575B117D00B01 /* Build configuration list for PBXProject "ATRIL" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1FED524C8B04046D95A49F5E /* Debug */,
+				C944C36534F482C26DC2BC17 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		167DB007BBECE054C32556F9 /* Build configuration list for PBXNativeTarget "ATRIL" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4A9931F8A31124B4A7C64045 /* Debug */,
+				08DDB5E5ADF7E570F909C7D6 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		4BCA38363EA2CC644FDCA7B3 /* Build configuration list for PBXNativeTarget "ATRILTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8A66E753F58E6027A9489477 /* Debug */,
+				1D4A765C8801E7BBCB685CA5 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 5C4C1B9898489F9290B79213 /* Project object */;
+}
