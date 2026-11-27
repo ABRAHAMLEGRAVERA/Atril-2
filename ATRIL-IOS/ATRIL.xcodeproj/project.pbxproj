@@ -34,7 +34,7 @@
 		9CAE9E975C65E2014CA06581 /* PDFKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 3C0608743427D4A771A6057C /* PDFKit.framework */; };
 		E5592AFFB5A9027DD5A8FB44 /* AVFoundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A07F6C3E439A3B7059ED9D60 /* AVFoundation.framework */; };
 		62C606D3A569473402675153 /* PhotosUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A84F85455E6F8B78346666B5 /* PhotosUI.framework */; };
-		09655EF7EBFDF70FD1A65ED1 /* Compression.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 37B9B55B626927B591740638 /* Compression.framework */; };
+		09655EF7EBFDF70FD1A65ED1 /* libcompression.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = 37B9B55B626927B591740638 /* libcompression.tbd */; };
 		BE6797BC7F3257D622AF9C52 /* UniformTypeIdentifiers.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 98B3D375228CBE51BBB8AFD9 /* UniformTypeIdentifiers.framework */; };
 		3B1A149E13CA3573ED648087 /* ImageIO.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F5F0341B925AA0588C7187A3 /* ImageIO.framework */; };
 		92194426B6E0029832AB9C91 /* libsqlite3.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = EA8F9E62FB3238F8F62C2F5E /* libsqlite3.tbd */; };
@@ -83,7 +83,7 @@
 		3C0608743427D4A771A6057C /* PDFKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = PDFKit.framework; path = System/Library/Frameworks/PDFKit.framework; sourceTree = SDKROOT; };
 		A07F6C3E439A3B7059ED9D60 /* AVFoundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AVFoundation.framework; path = System/Library/Frameworks/AVFoundation.framework; sourceTree = SDKROOT; };
 		A84F85455E6F8B78346666B5 /* PhotosUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = PhotosUI.framework; path = System/Library/Frameworks/PhotosUI.framework; sourceTree = SDKROOT; };
-		37B9B55B626927B591740638 /* Compression.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Compression.framework; path = System/Library/Frameworks/Compression.framework; sourceTree = SDKROOT; };
+		37B9B55B626927B591740638 /* libcompression.tbd */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.text-based-dylib-definition; name = libcompression.tbd; path = usr/lib/libcompression.tbd; sourceTree = SDKROOT; };
 		98B3D375228CBE51BBB8AFD9 /* UniformTypeIdentifiers.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UniformTypeIdentifiers.framework; path = System/Library/Frameworks/UniformTypeIdentifiers.framework; sourceTree = SDKROOT; };
 		F5F0341B925AA0588C7187A3 /* ImageIO.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ImageIO.framework; path = System/Library/Frameworks/ImageIO.framework; sourceTree = SDKROOT; };
 		EA8F9E62FB3238F8F62C2F5E /* libsqlite3.tbd */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.text-based-dylib-definition; name = libsqlite3.tbd; path = usr/lib/libsqlite3.tbd; sourceTree = SDKROOT; };
@@ -101,7 +101,7 @@
 				9CAE9E975C65E2014CA06581 /* PDFKit.framework in Frameworks */,
 				E5592AFFB5A9027DD5A8FB44 /* AVFoundation.framework in Frameworks */,
 				62C606D3A569473402675153 /* PhotosUI.framework in Frameworks */,
-				09655EF7EBFDF70FD1A65ED1 /* Compression.framework in Frameworks */,
+				09655EF7EBFDF70FD1A65ED1 /* libcompression.tbd in Frameworks */,
 				BE6797BC7F3257D622AF9C52 /* UniformTypeIdentifiers.framework in Frameworks */,
 				3B1A149E13CA3573ED648087 /* ImageIO.framework in Frameworks */,
 				92194426B6E0029832AB9C91 /* libsqlite3.tbd in Frameworks */,
@@ -288,7 +288,7 @@
 				3C0608743427D4A771A6057C /* PDFKit.framework */,
 				A07F6C3E439A3B7059ED9D60 /* AVFoundation.framework */,
 				A84F85455E6F8B78346666B5 /* PhotosUI.framework */,
-				37B9B55B626927B591740638 /* Compression.framework */,
+				37B9B55B626927B591740638 /* libcompression.tbd */,
 				98B3D375228CBE51BBB8AFD9 /* UniformTypeIdentifiers.framework */,
 				F5F0341B925AA0588C7187A3 /* ImageIO.framework */,
 				EA8F9E62FB3238F8F62C2F5E /* libsqlite3.tbd */,
@@ -521,6 +521,7 @@
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.atril.ios;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -544,6 +545,7 @@
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.atril.ios;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -559,6 +561,7 @@
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.atril.iosTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ATRIL.app/ATRIL";
@@ -574,6 +577,7 @@
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.atril.iosTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ATRIL.app/ATRIL";
