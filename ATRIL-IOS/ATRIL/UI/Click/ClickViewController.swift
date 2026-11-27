@@ -44,11 +44,6 @@ final class ClickViewController: UIViewController, MetronomeObserver {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        let isWide = view.bounds.width >= 820
-        adaptiveGrid.axis = isWide ? .horizontal : .vertical
-        adaptiveGrid.alignment = isWide ? .center : .fill
-        adaptiveGrid.distribution = isWide ? .fillEqually : .fill
-        adaptiveGrid.spacing = isWide ? 36 : 24
     }
 
     func setLiveMode(_ live: Bool) {
@@ -100,16 +95,17 @@ final class ClickViewController: UIViewController, MetronomeObserver {
         headerRight.translatesAutoresizingMaskIntoConstraints = false
         header.addSubview(headerRight)
 
+        scrollView.contentInsetAdjustmentBehavior = .never
         scrollView.alwaysBounceVertical = true
         scrollView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(scrollView)
 
         let guide = view.safeAreaLayoutGuide
         NSLayoutConstraint.activate([
-            header.topAnchor.constraint(equalTo: guide.topAnchor),
+            header.topAnchor.constraint(equalTo: guide.topAnchor, constant: 8),
             header.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             header.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            header.heightAnchor.constraint(equalToConstant: 56),
+            header.heightAnchor.constraint(equalToConstant: 54),
 
             headerSep.leadingAnchor.constraint(equalTo: header.leadingAnchor),
             headerSep.trailingAnchor.constraint(equalTo: header.trailingAnchor),
@@ -193,8 +189,8 @@ final class ClickViewController: UIViewController, MetronomeObserver {
         padsBox.translatesAutoresizingMaskIntoConstraints = false
         leftCol.addArrangedSubview(padsBox)
         NSLayoutConstraint.activate([
-            padsGridStack.widthAnchor.constraint(lessThanOrEqualToConstant: 420),
-            padsBox.widthAnchor.constraint(equalTo: leftCol.widthAnchor, multiplier: 0.96)
+            padsGridStack.widthAnchor.constraint(lessThanOrEqualToConstant: 680),
+            padsBox.widthAnchor.constraint(equalTo: leftCol.widthAnchor, multiplier: 0.98)
         ])
 
         // Right Column: Control Card + Tap Tempo + Start/Stop
@@ -339,6 +335,10 @@ final class ClickViewController: UIViewController, MetronomeObserver {
         rightCol.addArrangedSubview(startStopButton)
         rightCol.addArrangedSubview(hintLabel)
 
+        adaptiveGrid.axis = .vertical
+        adaptiveGrid.alignment = .fill
+        adaptiveGrid.distribution = .fill
+        adaptiveGrid.spacing = 22
         adaptiveGrid.addArrangedSubview(leftCol)
         adaptiveGrid.addArrangedSubview(rightCol)
         adaptiveGrid.translatesAutoresizingMaskIntoConstraints = false
@@ -348,7 +348,7 @@ final class ClickViewController: UIViewController, MetronomeObserver {
         scrollView.addSubview(holder)
         holder.addSubview(adaptiveGrid)
 
-        let maxW = adaptiveGrid.widthAnchor.constraint(lessThanOrEqualToConstant: 920)
+        let maxW = adaptiveGrid.widthAnchor.constraint(lessThanOrEqualToConstant: 860)
         maxW.priority = .required
         let fillW = adaptiveGrid.widthAnchor.constraint(equalTo: holder.widthAnchor, constant: -40)
         fillW.priority = .defaultHigh
@@ -413,24 +413,7 @@ final class ClickViewController: UIViewController, MetronomeObserver {
             icon.setNeedsDisplay()
         }
 
-        // Beat Status & Core Dot
-        if engine.isRunning, let beat = engine.currentBeat {
-            beatStatusLabel.text = "Tiempo \(beat + 1)/\(engine.accents.count)"
-            let accent = engine.accents[beat]
-            if beat == 0 {
-                coreDot.backgroundColor = AtrilColors.gold
-            } else if accent == .mute {
-                coreDot.backgroundColor = UIColor(white: 1, alpha: 0.25)
-            } else {
-                coreDot.backgroundColor = AtrilColors.textPrimary
-            }
-            coreDot.layer.borderColor = UIColor.clear.cgColor
-        } else {
-            beatStatusLabel.text = "En espera"
-            coreDot.backgroundColor = UIColor(white: 1, alpha: 0.14)
-            coreDot.layer.borderColor = UIColor(white: 1, alpha: 0.22).cgColor
-        }
-
+        updateBeatVisuals(engine: engine)
         rebuildOrUpdatePads(accents: engine.accents, currentBeat: engine.currentBeat, isRunning: engine.isRunning)
 
         let playCfg = UIImage.SymbolConfiguration(pointSize: 14, weight: .bold)
@@ -451,6 +434,25 @@ final class ClickViewController: UIViewController, MetronomeObserver {
         hintLabel.text = liveMode
             ? "Modo en vivo activo: al iniciar el click se activará el modo Estudio para practicar con tus partituras."
             : "El click sigue sonando al pasar a Notas o abrir tus partituras para estudiar."
+    }
+
+    private func updateBeatVisuals(engine: MetronomeAudioEngine) {
+        if engine.isRunning, let beat = engine.currentBeat {
+            beatStatusLabel.text = "Tiempo \(beat + 1)/\(engine.accents.count)"
+            let accent = beat < engine.accents.count ? engine.accents[beat] : .normal
+            if beat == 0 {
+                coreDot.backgroundColor = AtrilColors.gold
+            } else if accent == .mute {
+                coreDot.backgroundColor = UIColor(white: 1, alpha: 0.25)
+            } else {
+                coreDot.backgroundColor = AtrilColors.textPrimary
+            }
+            coreDot.layer.borderColor = UIColor.clear.cgColor
+        } else {
+            beatStatusLabel.text = "En espera"
+            coreDot.backgroundColor = UIColor(white: 1, alpha: 0.14)
+            coreDot.layer.borderColor = UIColor(white: 1, alpha: 0.22).cgColor
+        }
     }
 
     private func rebuildOrUpdatePads(accents: [BeatAccent], currentBeat: Int?, isRunning: Bool) {
@@ -615,7 +617,8 @@ final class ClickViewController: UIViewController, MetronomeObserver {
     }
 
     func metronomeDidTickBeat(_ engine: MetronomeAudioEngine, beatIndex: Int, beatTick: Int) {
-        syncUI()
+        updateBeatVisuals(engine: engine)
+        rebuildOrUpdatePads(accents: engine.accents, currentBeat: beatIndex, isRunning: engine.isRunning)
         triggerPulseFlash(beatIndex: beatIndex)
     }
 }

@@ -46,11 +46,6 @@ final class TunerViewController: UIViewController {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        let isWide = view.bounds.width >= 820
-        adaptiveGrid.axis = isWide ? .horizontal : .vertical
-        adaptiveGrid.alignment = isWide ? .center : .fill
-        adaptiveGrid.distribution = isWide ? .fillEqually : .fill
-        adaptiveGrid.spacing = isWide ? 36 : 24
     }
 
     private func setupUI() {
@@ -101,16 +96,17 @@ final class TunerViewController: UIViewController {
         header.addSubview(rightHeader)
 
         let scrollView = UIScrollView()
+        scrollView.contentInsetAdjustmentBehavior = .never
         scrollView.alwaysBounceVertical = true
         scrollView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(scrollView)
 
         let guide = view.safeAreaLayoutGuide
         NSLayoutConstraint.activate([
-            header.topAnchor.constraint(equalTo: guide.topAnchor),
+            header.topAnchor.constraint(equalTo: guide.topAnchor, constant: 8),
             header.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             header.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            header.heightAnchor.constraint(equalToConstant: 56),
+            header.heightAnchor.constraint(equalToConstant: 54),
 
             headerSep.leadingAnchor.constraint(equalTo: header.leadingAnchor),
             headerSep.trailingAnchor.constraint(equalTo: header.trailingAnchor),
@@ -153,8 +149,8 @@ final class TunerViewController: UIViewController {
 
         gaugeView.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
-            gaugeView.widthAnchor.constraint(equalToConstant: 290),
-            gaugeView.heightAnchor.constraint(equalToConstant: 168)
+            gaugeView.widthAnchor.constraint(equalToConstant: 332),
+            gaugeView.heightAnchor.constraint(equalToConstant: 188)
         ])
 
         centsLabel.font = .monospacedDigitSystemFont(ofSize: 13.5, weight: .medium)
@@ -216,6 +212,10 @@ final class TunerViewController: UIViewController {
         rightCol.addArrangedSubview(micStatusLabel)
         rightCol.addArrangedSubview(micButton)
 
+        adaptiveGrid.axis = .vertical
+        adaptiveGrid.alignment = .fill
+        adaptiveGrid.distribution = .fill
+        adaptiveGrid.spacing = 22
         adaptiveGrid.addArrangedSubview(leftCol)
         adaptiveGrid.addArrangedSubview(rightCol)
         adaptiveGrid.translatesAutoresizingMaskIntoConstraints = false
@@ -225,7 +225,7 @@ final class TunerViewController: UIViewController {
         scrollView.addSubview(holder)
         holder.addSubview(adaptiveGrid)
 
-        let maxW = adaptiveGrid.widthAnchor.constraint(lessThanOrEqualToConstant: 920)
+        let maxW = adaptiveGrid.widthAnchor.constraint(lessThanOrEqualToConstant: 860)
         maxW.priority = .required
         let fillW = adaptiveGrid.widthAnchor.constraint(equalTo: holder.widthAnchor, constant: -40)
         fillW.priority = .defaultHigh
@@ -282,9 +282,7 @@ final class TunerViewController: UIViewController {
         }
     }
 
-    private func syncUI() {
-        a4Button.setTitle("A4 = \(Int(a4Hz)) Hz", for: .normal)
-
+    private func updatePitchReadoutOnly() {
         let specs = instrument == .guitar ? MusicStudioMath.guitarStrings : MusicStudioMath.bassStrings
         let lockedSpec = specs.first { $0.midi == lockedMidi }
 
@@ -321,6 +319,14 @@ final class TunerViewController: UIViewController {
             statusLabel.text = "Escuchando..."
             statusLabel.textColor = AtrilColors.textSecondary
         }
+    }
+
+    private func syncUI() {
+        a4Button.setTitle("A4 = \(Int(a4Hz)) Hz", for: .normal)
+        updatePitchReadoutOnly()
+
+        let specs = instrument == .guitar ? MusicStudioMath.guitarStrings : MusicStudioMath.bassStrings
+        let lockedSpec = specs.first { $0.midi == lockedMidi }
 
         if let locked = lockedSpec {
             modeLabel.text = "Fijada: \(locked.label) · Toca otra vez para modo libre"
@@ -391,7 +397,7 @@ final class TunerViewController: UIViewController {
                 if let info = MusicStudioMath.analyzeFrequency(freq, a4Hz: self.a4Hz, lockedMidi: self.lockedMidi) {
                     self.smoothedCents = self.smoothedCents * 0.55 + info.cents * 0.45
                     self.detected = info
-                    self.syncUI()
+                    self.updatePitchReadoutOnly()
                 }
             },
             onStateChange: { [weak self] active in
@@ -476,8 +482,8 @@ private final class TunerGaugeView: UIView {
 
     override func draw(_ rect: CGRect) {
         guard let ctx = UIGraphicsGetCurrentContext() else { return }
-        let center = CGPoint(x: rect.width / 2.0, y: rect.height - 20)
-        let radius: CGFloat = 95
+        let center = CGPoint(x: rect.width / 2.0, y: rect.height - 22)
+        let radius: CGFloat = 112
 
         // Background track arc (-135 deg to -45 deg in UIKit coordinates, i.e., +/-45 deg from vertical up)
         let startAngle = -CGFloat.pi / 2.0 - CGFloat.pi / 4.0
@@ -485,7 +491,7 @@ private final class TunerGaugeView: UIView {
 
         let bgArc = UIBezierPath(arcCenter: center, radius: radius, startAngle: startAngle, endAngle: endAngle, clockwise: true)
         UIColor(white: 1, alpha: 0.12).setStroke()
-        bgArc.lineWidth = 10
+        bgArc.lineWidth = 11
         bgArc.lineCapStyle = .round
         bgArc.stroke()
 
@@ -498,10 +504,24 @@ private final class TunerGaugeView: UIView {
             endAngle: -CGFloat.pi / 2.0 + greenDelta,
             clockwise: true
         )
-        AtrilColors.green.withAlphaComponent(isInTune ? 1.0 : 0.72).setStroke()
-        greenArc.lineWidth = 10
+        AtrilColors.green.withAlphaComponent(isInTune ? 1.0 : 0.78).setStroke()
+        greenArc.lineWidth = 11
         greenArc.lineCapStyle = .round
         greenArc.stroke()
+
+        // Crisp tick marks along the scale
+        for frac in [-1.0, -0.5, -0.2, 0.0, 0.2, 0.5, 1.0] as [CGFloat] {
+            let angle = -CGFloat.pi / 2.0 + frac * (CGFloat.pi / 4.0)
+            let innerR = radius - (frac == 0 ? 14 : 11)
+            let outerR = radius + (frac == 0 ? 8 : 5)
+            let tick = UIBezierPath()
+            tick.move(to: CGPoint(x: center.x + cos(angle) * innerR, y: center.y + sin(angle) * innerR))
+            tick.addLine(to: CGPoint(x: center.x + cos(angle) * outerR, y: center.y + sin(angle) * outerR))
+            (frac == 0 ? AtrilColors.green : UIColor(white: 1, alpha: 0.26)).setStroke()
+            tick.lineWidth = frac == 0 ? 2.5 : 1.5
+            tick.lineCapStyle = .round
+            tick.stroke()
+        }
 
         // Scale labels: -50, -25, 0, +25, +50
         let labels: [(text: String, frac: CGFloat, color: UIColor)] = [
@@ -514,40 +534,64 @@ private final class TunerGaugeView: UIView {
 
         for item in labels {
             let angle = -CGFloat.pi / 2.0 + item.frac * (CGFloat.pi / 4.0)
-            let labelRadius = radius + 22
+            let labelRadius = radius + 24
             let lx = center.x + cos(angle) * labelRadius
             let ly = center.y + sin(angle) * labelRadius
             let attrs: [NSAttributedString.Key: Any] = [
-                .font: UIFont.monospacedDigitSystemFont(ofSize: item.frac == 0 ? 12 : 11, weight: item.frac == 0 ? .bold : .medium),
+                .font: UIFont.monospacedDigitSystemFont(ofSize: item.frac == 0 ? 12.5 : 11, weight: item.frac == 0 ? .bold : .medium),
                 .foregroundColor: item.color
             ]
             let sz = (item.text as NSString).size(withAttributes: attrs)
             (item.text as NSString).draw(at: CGPoint(x: lx - sz.width / 2, y: ly - sz.height / 2), withAttributes: attrs)
         }
 
-        // Needle
+        // Defined, larger tapered arrow needle ("flechita")
         let clampedCents = isDetected ? max(-50.0, min(50.0, cents)) : 0.0
         let needleAngle = -CGFloat.pi / 2.0 + CGFloat(clampedCents / 50.0) * (CGFloat.pi / 4.0)
-        let needleTip = CGPoint(
-            x: center.x + cos(needleAngle) * (radius - 6),
-            y: center.y + sin(needleAngle) * (radius - 6)
-        )
-        let needle = UIBezierPath()
-        needle.move(to: center)
-        needle.addLine(to: needleTip)
-        (isInTune ? AtrilColors.green : AtrilColors.textPrimary).setStroke()
-        needle.lineWidth = 3.5
-        needle.lineCapStyle = .round
-        needle.stroke()
+        let ux = cos(needleAngle)
+        let uy = sin(needleAngle)
+        let px = -uy
+        let py = ux
 
-        // Pivot cap
+        let tipR = radius - 3
+        let headBaseR = radius - 22
+        let tailBaseR: CGFloat = 10
+        let tailHalfW: CGFloat = 3.4
+        let neckHalfW: CGFloat = 1.6
+        let wingHalfW: CGFloat = 7.2
+
+        let tipPt = CGPoint(x: center.x + ux * tipR, y: center.y + uy * tipR)
+        let headNeckPt = CGPoint(x: center.x + ux * (headBaseR + 3), y: center.y + uy * (headBaseR + 3))
+
+        let arrowPath = UIBezierPath()
+        arrowPath.move(to: CGPoint(x: center.x + ux * tailBaseR + px * tailHalfW, y: center.y + uy * tailBaseR + py * tailHalfW))
+        arrowPath.addLine(to: CGPoint(x: headNeckPt.x + px * neckHalfW, y: headNeckPt.y + py * neckHalfW))
+        arrowPath.addLine(to: CGPoint(x: center.x + ux * headBaseR + px * wingHalfW, y: center.y + uy * headBaseR + py * wingHalfW))
+        arrowPath.addLine(to: tipPt)
+        arrowPath.addLine(to: CGPoint(x: center.x + ux * headBaseR - px * wingHalfW, y: center.y + uy * headBaseR - py * wingHalfW))
+        arrowPath.addLine(to: CGPoint(x: headNeckPt.x - px * neckHalfW, y: headNeckPt.y - py * neckHalfW))
+        arrowPath.addLine(to: CGPoint(x: center.x + ux * tailBaseR - px * tailHalfW, y: center.y + uy * tailBaseR - py * tailHalfW))
+        arrowPath.close()
+
+        let arrowColor: UIColor = isInTune
+            ? AtrilColors.green
+            : (isDetected ? AtrilColors.textPrimary : AtrilColors.textSecondary)
+
         ctx.saveGState()
-        let pivotRect = CGRect(x: center.x - 6, y: center.y - 6, width: 12, height: 12)
+        arrowColor.setFill()
+        arrowPath.fill()
+        UIColor(white: 0.05, alpha: 0.65).setStroke()
+        arrowPath.lineWidth = 1.0
+        arrowPath.lineJoinStyle = .round
+        arrowPath.stroke()
+
+        // Defined pivot cap
+        let pivotRect = CGRect(x: center.x - 8, y: center.y - 8, width: 16, height: 16)
         let pivot = UIBezierPath(ovalIn: pivotRect)
         AtrilColors.bgPrimary.setFill()
         pivot.fill()
-        AtrilColors.textSecondary.setStroke()
-        pivot.lineWidth = 2.5
+        (isInTune ? AtrilColors.green : AtrilColors.gold).setStroke()
+        pivot.lineWidth = 3.0
         pivot.stroke()
         ctx.restoreGState()
     }

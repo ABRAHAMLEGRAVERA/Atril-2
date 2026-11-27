@@ -15,6 +15,7 @@ final class NotesListViewController: UIViewController, UITableViewDataSource, UI
 
     private var notes: [Note] = []
     private var selectedNoteId: String?
+    private var openSwipeNoteId: String?
 
     private let logoView = AtrilLogoView()
     private let addButton = UIButton(type: .system)
@@ -199,10 +200,10 @@ final class NotesListViewController: UIViewController, UITableViewDataSource, UI
             rightBorder.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             rightBorder.widthAnchor.constraint(equalToConstant: 1),
 
-            headerBar.topAnchor.constraint(equalTo: guide.topAnchor),
+            headerBar.topAnchor.constraint(equalTo: guide.topAnchor, constant: 8),
             headerBar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             headerBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            headerBar.heightAnchor.constraint(equalToConstant: 56),
+            headerBar.heightAnchor.constraint(equalToConstant: 54),
 
             logoView.leadingAnchor.constraint(equalTo: headerBar.leadingAnchor, constant: 16),
             logoView.centerYAnchor.constraint(equalTo: headerBar.centerYAnchor),
@@ -274,8 +275,14 @@ final class NotesListViewController: UIViewController, UITableViewDataSource, UI
     }
 
     func update(notes: [Note], selectedNoteId: String?, storageStatus: StorageStatus, searchQuery: String) {
+        let oldIds = self.notes.map { $0.id }
+        let newIds = notes.map { $0.id }
+
         self.notes = notes
         self.selectedNoteId = selectedNoteId
+        if let openId = openSwipeNoteId, !newIds.contains(openId) {
+            openSwipeNoteId = nil
+        }
         if searchField.text != searchQuery {
             searchField.text = searchQuery
         }
@@ -289,7 +296,16 @@ final class NotesListViewController: UIViewController, UITableViewDataSource, UI
         emptyLabel.text = searchQuery.isEmpty ? "No hay notas todavía" : "Sin resultados"
         emptyCreateBtn.isHidden = !searchQuery.isEmpty
 
-        tableView.reloadData()
+        if oldIds == newIds, let visiblePaths = tableView.indexPathsForVisibleRows {
+            for indexPath in visiblePaths where indexPath.row < notes.count {
+                if let cell = tableView.cellForRow(at: indexPath) as? NoteRowCell {
+                    let note = notes[indexPath.row]
+                    cell.configure(with: note, isSelected: note.id == selectedNoteId, isSwipeOpen: note.id == openSwipeNoteId)
+                }
+            }
+        } else {
+            tableView.reloadData()
+        }
     }
 
     @objc private func handleCreateTap() {
@@ -316,6 +332,21 @@ final class NotesListViewController: UIViewController, UITableViewDataSource, UI
 
     // MARK: - UITableViewDataSource / Delegate
 
+    private func closeAllOpenSwipes(except keepId: String? = nil) {
+        openSwipeNoteId = keepId
+        for cell in tableView.visibleCells {
+            if let rowCell = cell as? NoteRowCell, rowCell.noteId != keepId {
+                rowCell.closeSwipe(animated: true)
+            }
+        }
+    }
+
+    func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+        if openSwipeNoteId != nil {
+            closeAllOpenSwipes()
+        }
+    }
+
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
         return notes.count
     }
@@ -325,35 +356,33 @@ final class NotesListViewController: UIViewController, UITableViewDataSource, UI
             return UITableViewCell()
         }
         let note = notes[indexPath.row]
-        cell.configure(with: note, isSelected: note.id == selectedNoteId)
+        cell.configure(with: note, isSelected: note.id == selectedNoteId, isSwipeOpen: note.id == openSwipeNoteId)
+        cell.onWillOpenSwipe = { [weak self] id in
+            self?.closeAllOpenSwipes(except: id)
+        }
+        cell.onDidCloseSwipe = { [weak self] id in
+            if self?.openSwipeNoteId == id {
+                self?.openSwipeNoteId = nil
+            }
+        }
+        cell.onPinAction = { [weak self] in
+            self?.delegate?.notesListDidTogglePin(note)
+        }
+        cell.onDeleteAction = { [weak self] in
+            self?.delegate?.notesListDidRequestDelete(note)
+        }
         return cell
     }
 
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
+        if let cell = tableView.cellForRow(at: indexPath) as? NoteRowCell, cell.isSwipeOpen {
+            closeAllOpenSwipes()
+            return
+        }
+        if openSwipeNoteId != nil {
+            closeAllOpenSwipes()
+        }
         let note = notes[indexPath.row]
         delegate?.notesListDidSelectNote(note.id)
-    }
-
-    func tableView(_ tableView: UITableView, trailingSwipeActionsConfigurationForRowAt indexPath: IndexPath) -> UISwipeActionsConfiguration? {
-        let note = notes[indexPath.row]
-
-        let deleteAction = UIContextualAction(style: .destructive, title: "Eliminar") { [weak self] _, _, done in
-            self?.delegate?.notesListDidRequestDelete(note)
-            done(true)
-        }
-        deleteAction.backgroundColor = AtrilColors.red
-        deleteAction.image = UIImage(systemName: "trash.fill")
-
-        let pinTitle = note.pinned ? "Desfijar" : "Fijar"
-        let pinAction = UIContextualAction(style: .normal, title: pinTitle) { [weak self] _, _, done in
-            self?.delegate?.notesListDidTogglePin(note)
-            done(true)
-        }
-        pinAction.backgroundColor = AtrilColors.gold
-        pinAction.image = UIImage(systemName: note.pinned ? "pin.slash.fill" : "pin.fill")
-
-        let config = UISwipeActionsConfiguration(actions: [deleteAction, pinAction])
-        config.performsFirstActionWithFullSwipe = false
-        return config
     }
 }

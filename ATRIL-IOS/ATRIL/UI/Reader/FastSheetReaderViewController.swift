@@ -48,7 +48,8 @@ final class FastSheetReaderViewController: UIViewController,
         fatalError("init(coder:) has not been implemented")
     }
 
-    override var prefersStatusBarHidden: Bool { true }
+    override var prefersStatusBarHidden: Bool { false }
+    override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -74,8 +75,9 @@ final class FastSheetReaderViewController: UIViewController,
         view.addSubview(pageViewController.view)
         pageViewController.didMove(toParent: self)
 
+        let guide = view.safeAreaLayoutGuide
         NSLayoutConstraint.activate([
-            pageViewController.view.topAnchor.constraint(equalTo: view.topAnchor),
+            pageViewController.view.topAnchor.constraint(equalTo: guide.topAnchor),
             pageViewController.view.bottomAnchor.constraint(equalTo: view.bottomAnchor),
             pageViewController.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             pageViewController.view.trailingAnchor.constraint(equalTo: view.trailingAnchor)
@@ -383,6 +385,7 @@ private final class ReaderSlidePageViewController: UIViewController, UIScrollVie
     private let scrollView = UIScrollView()
     private let imageView = UIImageView()
     private let spinner = UIActivityIndicatorView(style: .medium)
+    private let errorLabel = UILabel()
     private var loadedKey: String = ""
 
     init(slide: ReaderSlide, index: Int) {
@@ -417,6 +420,14 @@ private final class ReaderSlidePageViewController: UIViewController, UIScrollVie
         spinner.startAnimating()
         view.addSubview(spinner)
 
+        errorLabel.text = "No se pudo mostrar esta página."
+        errorLabel.font = .systemFont(ofSize: 14, weight: .medium)
+        errorLabel.textColor = AtrilColors.textSecondary
+        errorLabel.textAlignment = .center
+        errorLabel.isHidden = true
+        errorLabel.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(errorLabel)
+
         NSLayoutConstraint.activate([
             scrollView.topAnchor.constraint(equalTo: view.topAnchor),
             scrollView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
@@ -431,7 +442,10 @@ private final class ReaderSlidePageViewController: UIViewController, UIScrollVie
             imageView.heightAnchor.constraint(equalTo: scrollView.frameLayoutGuide.heightAnchor),
 
             spinner.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            spinner.centerYAnchor.constraint(equalTo: view.centerYAnchor)
+            spinner.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+
+            errorLabel.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            errorLabel.centerYAnchor.constraint(equalTo: view.centerYAnchor)
         ])
 
         let doubleTap = UITapGestureRecognizer(target: self, action: #selector(handleDoubleTap(_:)))
@@ -457,8 +471,14 @@ private final class ReaderSlidePageViewController: UIViewController, UIScrollVie
                 createdAt: 0
             )
             AtrilRepository.shared.renderThumbnail(for: att, pageNumber: slide.pageNumber, targetWidthPoints: targetWidth, scale: scale) { [weak self] img in
-                self?.spinner.stopAnimating()
-                self?.imageView.image = img
+                guard let self = self else { return }
+                self.spinner.stopAnimating()
+                if let img = img {
+                    self.errorLabel.isHidden = true
+                    self.imageView.image = img
+                } else {
+                    self.errorLabel.isHidden = false
+                }
             }
         }
     }

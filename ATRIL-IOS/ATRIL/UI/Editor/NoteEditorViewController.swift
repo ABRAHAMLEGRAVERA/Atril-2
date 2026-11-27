@@ -9,6 +9,7 @@ protocol NoteEditorDelegate: AnyObject {
     func noteEditorDidTapOpenClickPanel()
     func noteEditorDidUpdateNote(_ noteId: String, title: String?, body: String?, blocks: [NoteBlock]?)
     func noteEditorDidImportItems(_ noteId: String, items: [(fileName: String, mimeType: String?, data: Data)], insertContext: (blockId: String?, cursorPos: Int?))
+    func noteEditorDidFailImport(_ message: String)
     func noteEditorDidRemoveAttachment(_ noteId: String, attachmentId: String)
     func noteEditorDidOpenReader(_ noteId: String, attachmentId: String, pageNumber: Int)
 }
@@ -86,7 +87,21 @@ final class NoteEditorViewController: UIViewController,
             name: UIResponder.keyboardWillChangeFrameNotification,
             object: nil
         )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleKeyboardHide),
+            name: UIResponder.keyboardWillHideNotification,
+            object: nil
+        )
         syncMetronomeUI()
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        if !hasActiveTextInput() && scrollBottomConstraint.constant != 0 {
+            scrollBottomConstraint.constant = 0
+            view.layoutIfNeeded()
+        }
     }
 
     deinit {
@@ -186,10 +201,10 @@ final class NoteEditorViewController: UIViewController,
 
         let guide = view.safeAreaLayoutGuide
         NSLayoutConstraint.activate([
-            toolbar.topAnchor.constraint(equalTo: guide.topAnchor),
+            toolbar.topAnchor.constraint(equalTo: guide.topAnchor, constant: 8),
             toolbar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             toolbar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            toolbar.heightAnchor.constraint(equalToConstant: 56),
+            toolbar.heightAnchor.constraint(equalToConstant: 54),
 
             bottomBorder.leadingAnchor.constraint(equalTo: toolbar.leadingAnchor),
             bottomBorder.trailingAnchor.constraint(equalTo: toolbar.trailingAnchor),
@@ -227,7 +242,9 @@ final class NoteEditorViewController: UIViewController,
         studyPlayBtn.contentEdgeInsets = UIEdgeInsets(top: 7, left: 12, bottom: 7, right: 12)
         studyPlayBtn.addTarget(self, action: #selector(handleStudyPlayTap), for: .touchUpInside)
         studyPlayBtn.translatesAutoresizingMaskIntoConstraints = false
-        studyPlayBtn.heightAnchor.constraint(equalToConstant: 36).isActive = true
+        let playH = studyPlayBtn.heightAnchor.constraint(equalToConstant: 36)
+        playH.priority = .defaultHigh
+        playH.isActive = true
 
         studyBpmNumberLabel.font = .monospacedDigitSystemFont(ofSize: 13.5, weight: .semibold)
         studyBpmNumberLabel.textColor = AtrilColors.textPrimary
@@ -294,6 +311,11 @@ final class NoteEditorViewController: UIViewController,
         studyStripHeightZero = studyStrip.heightAnchor.constraint(equalToConstant: 0)
         studyStripHeightZero.priority = .required
 
+        let stripTop = stripStack.topAnchor.constraint(equalTo: studyStrip.topAnchor, constant: 10)
+        stripTop.priority = .defaultHigh
+        let stripBottom = stripStack.bottomAnchor.constraint(equalTo: studyStrip.bottomAnchor, constant: -10)
+        stripBottom.priority = .defaultHigh
+
         NSLayoutConstraint.activate([
             studyStrip.topAnchor.constraint(equalTo: toolbar.bottomAnchor),
             studyStrip.leadingAnchor.constraint(equalTo: view.leadingAnchor),
@@ -304,8 +326,8 @@ final class NoteEditorViewController: UIViewController,
             sep.bottomAnchor.constraint(equalTo: studyStrip.bottomAnchor),
             sep.heightAnchor.constraint(equalToConstant: 1),
 
-            stripStack.topAnchor.constraint(equalTo: studyStrip.topAnchor, constant: 10),
-            stripStack.bottomAnchor.constraint(equalTo: studyStrip.bottomAnchor, constant: -10),
+            stripTop,
+            stripBottom,
             stripStack.leadingAnchor.constraint(equalTo: studyStrip.leadingAnchor, constant: 16),
             stripStack.trailingAnchor.constraint(equalTo: studyStrip.trailingAnchor, constant: -16)
         ])
@@ -321,14 +343,15 @@ final class NoteEditorViewController: UIViewController,
         btn.layer.borderColor = AtrilColors.borderSubtle.cgColor
         btn.addTarget(self, action: action, for: .touchUpInside)
         btn.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([
-            btn.widthAnchor.constraint(equalToConstant: 44),
-            btn.heightAnchor.constraint(equalToConstant: 34)
-        ])
+        let w = btn.widthAnchor.constraint(equalToConstant: 44)
+        let h = btn.heightAnchor.constraint(equalToConstant: 34)
+        h.priority = .defaultHigh
+        NSLayoutConstraint.activate([w, h])
     }
 
     private func setupScrollCanvas() {
         scrollView.backgroundColor = AtrilColors.editorSurface
+        scrollView.contentInsetAdjustmentBehavior = .never
         scrollView.keyboardDismissMode = .interactive
         scrollView.alwaysBounceVertical = true
         scrollView.translatesAutoresizingMaskIntoConstraints = false
@@ -436,6 +459,10 @@ final class NoteEditorViewController: UIViewController,
         if noteChanged {
             cursorContext = (nil, nil)
             renderedBlocksSignature = ""
+            scrollView.setContentOffset(.zero, animated: false)
+        }
+        if !hasActiveTextInput() {
+            scrollBottomConstraint.constant = 0
         }
         if liveMode {
             studyBarOpen = false
@@ -706,12 +733,35 @@ final class NoteEditorViewController: UIViewController,
         present(picker, animated: true)
     }
 
+    private func hasActiveTextInput() -> Bool {
+        if titleField.isFirstResponder { return true }
+        return blocksStack.arrangedSubviews.contains { sub in
+            sub.subviews.contains { $0.isFirstResponder }
+        }
+    }
+
     @objc private func handleKeyboardFrame(_ notification: Notification) {
-        guard let info = notification.userInfo,
-              let endFrame = info[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+        guard isViewLoaded,
+              view.window != nil,
+              presentedViewController == nil,
+              hasActiveTextInput(),
+              let info = notification.userInfo,
+              let endFrame = info[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect,
+              endFrame.height > 40 else {
+            scrollBottomConstraint.constant = 0
+            return
+        }
         let converted = view.convert(endFrame, from: nil)
-        let overlap = max(0, view.bounds.maxY - converted.minY)
+        let overlap = min(max(0, view.bounds.maxY - converted.minY), view.bounds.height * 0.65)
         scrollBottomConstraint.constant = -overlap
+        UIView.animate(withDuration: 0.22) {
+            self.view.layoutIfNeeded()
+        }
+    }
+
+    @objc private func handleKeyboardHide() {
+        guard scrollBottomConstraint.constant != 0 else { return }
+        scrollBottomConstraint.constant = 0
         UIView.animate(withDuration: 0.22) {
             self.view.layoutIfNeeded()
         }
@@ -728,7 +778,16 @@ final class NoteEditorViewController: UIViewController,
         for url in urls {
             let accessed = url.startAccessingSecurityScopedResource()
             defer { if accessed { url.stopAccessingSecurityScopedResource() } }
-            if let data = try? Data(contentsOf: url) {
+
+            var fileData = try? Data(contentsOf: url)
+            if fileData == nil {
+                var coordErr: NSError?
+                NSFileCoordinator().coordinate(readingItemAt: url, options: .withoutChanges, error: &coordErr) { readingURL in
+                    fileData = try? Data(contentsOf: readingURL)
+                }
+            }
+
+            if let data = fileData, !data.isEmpty {
                 let name = url.lastPathComponent
                 let ext = url.pathExtension.lowercased()
                 let mime = ext == "pdf" ? "application/pdf" : "image/\(ext.isEmpty ? "jpeg" : ext)"
@@ -737,6 +796,8 @@ final class NoteEditorViewController: UIViewController,
         }
         if !imported.isEmpty {
             delegate?.noteEditorDidImportItems(noteId, items: imported, insertContext: ctx)
+        } else if !urls.isEmpty {
+            delegate?.noteEditorDidFailImport("No se pudo leer el archivo seleccionado.")
         }
     }
 
@@ -754,15 +815,38 @@ final class NoteEditorViewController: UIViewController,
 
         for (index, result) in results.enumerated() {
             let provider = result.itemProvider
+            let suggested = provider.suggestedName ?? "Foto_\(index + 1)"
+
             if provider.hasItemConformingToTypeIdentifier(UTType.image.identifier) {
                 group.enter()
                 provider.loadDataRepresentation(forTypeIdentifier: UTType.image.identifier) { data, _ in
+                    if let data = data, !data.isEmpty {
+                        lock.lock()
+                        collected.append((index, "\(suggested).jpg", "image/jpeg", data))
+                        lock.unlock()
+                        group.leave()
+                    } else if provider.canLoadObject(ofClass: UIImage.self) {
+                        provider.loadObject(ofClass: UIImage.self) { obj, _ in
+                            defer { group.leave() }
+                            if let img = obj as? UIImage, let jpeg = img.jpegData(compressionQuality: 0.9) {
+                                lock.lock()
+                                collected.append((index, "\(suggested).jpg", "image/jpeg", jpeg))
+                                lock.unlock()
+                            }
+                        }
+                    } else {
+                        group.leave()
+                    }
+                }
+            } else if provider.canLoadObject(ofClass: UIImage.self) {
+                group.enter()
+                provider.loadObject(ofClass: UIImage.self) { obj, _ in
                     defer { group.leave() }
-                    guard let data = data else { return }
-                    let suggested = provider.suggestedName ?? "Foto_\(index + 1)"
-                    lock.lock()
-                    collected.append((index, "\(suggested).jpg", "image/jpeg", data))
-                    lock.unlock()
+                    if let img = obj as? UIImage, let jpeg = img.jpegData(compressionQuality: 0.9) {
+                        lock.lock()
+                        collected.append((index, "\(suggested).jpg", "image/jpeg", jpeg))
+                        lock.unlock()
+                    }
                 }
             }
         }
@@ -771,6 +855,8 @@ final class NoteEditorViewController: UIViewController,
             let sorted = collected.sorted { $0.0 < $1.0 }.map { ($0.1, $0.2, $0.3) }
             if !sorted.isEmpty {
                 self?.delegate?.noteEditorDidImportItems(noteId, items: sorted, insertContext: ctx)
+            } else {
+                self?.delegate?.noteEditorDidFailImport("No se pudo cargar la imagen seleccionada.")
             }
         }
     }

@@ -5,9 +5,10 @@ import UIKit
 final class InlineImageSheetView: UIView {
     private let attachment: NoteAttachment
     private let imageView = UIImageView()
-    private let aspectConstraint: NSLayoutConstraint
+    private var aspectConstraint: NSLayoutConstraint
     private let removeButton = UIButton(type: .system)
     private let errorLabel = UILabel()
+    private let spinner = UIActivityIndicatorView(style: .medium)
     private var loadedWidth: CGFloat = 0
 
     var onOpen: ((String, Int) -> Void)?
@@ -16,7 +17,7 @@ final class InlineImageSheetView: UIView {
     init(attachment: NoteAttachment) {
         self.attachment = attachment
         self.aspectConstraint = imageView.heightAnchor.constraint(equalTo: imageView.widthAnchor, multiplier: 1.25)
-        self.aspectConstraint.priority = .defaultHigh
+        self.aspectConstraint.priority = .required
         super.init(frame: .zero)
 
         layer.cornerRadius = 12
@@ -31,10 +32,16 @@ final class InlineImageSheetView: UIView {
         imageView.addGestureRecognizer(tap)
         addSubview(imageView)
 
+        spinner.color = AtrilColors.textMuted
+        spinner.translatesAutoresizingMaskIntoConstraints = false
+        spinner.startAnimating()
+        addSubview(spinner)
+
         errorLabel.text = "No se pudo cargar \(attachment.fileName)"
         errorLabel.font = .systemFont(ofSize: 12.5)
         errorLabel.textColor = AtrilColors.textSecondary
         errorLabel.textAlignment = .center
+        errorLabel.numberOfLines = 0
         errorLabel.isHidden = true
         errorLabel.translatesAutoresizingMaskIntoConstraints = false
         addSubview(errorLabel)
@@ -49,9 +56,13 @@ final class InlineImageSheetView: UIView {
             imageView.leadingAnchor.constraint(equalTo: leadingAnchor),
             imageView.trailingAnchor.constraint(equalTo: trailingAnchor),
 
+            spinner.centerXAnchor.constraint(equalTo: centerXAnchor),
+            spinner.centerYAnchor.constraint(equalTo: centerYAnchor),
+
             errorLabel.centerXAnchor.constraint(equalTo: centerXAnchor),
             errorLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
             errorLabel.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor, constant: 16),
+            errorLabel.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -16),
 
             removeButton.topAnchor.constraint(equalTo: topAnchor, constant: 8),
             removeButton.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8),
@@ -77,16 +88,27 @@ final class InlineImageSheetView: UIView {
         let scale = min(UIScreen.main.scale, 1.5)
         AtrilRepository.shared.renderThumbnail(for: attachment, pageNumber: 1, targetWidthPoints: targetWidth, scale: scale) { [weak self] img in
             guard let self = self else { return }
+            self.spinner.stopAnimating()
             if let img = img, img.size.width > 0 {
                 self.errorLabel.isHidden = true
+                self.imageView.backgroundColor = .white
                 self.imageView.image = img
-                let ratio = max(0.3, min(2.5, img.size.height / img.size.width))
-                self.aspectConstraint.isActive = false
-                let next = self.imageView.heightAnchor.constraint(equalTo: self.imageView.widthAnchor, multiplier: ratio)
-                next.priority = .required
-                next.isActive = true
-                self.invalidateIntrinsicContentSize()
+                let ratio = max(0.25, min(2.6, img.size.height / img.size.width))
+                if abs(self.aspectConstraint.multiplier - ratio) > 0.02 {
+                    DispatchQueue.main.async { [weak self] in
+                        guard let self = self else { return }
+                        self.aspectConstraint.isActive = false
+                        let next = self.imageView.heightAnchor.constraint(equalTo: self.imageView.widthAnchor, multiplier: ratio)
+                        next.priority = .required
+                        next.isActive = true
+                        self.aspectConstraint = next
+                        self.invalidateIntrinsicContentSize()
+                        self.setNeedsLayout()
+                        self.superview?.setNeedsLayout()
+                    }
+                }
             } else {
+                self.imageView.backgroundColor = AtrilColors.cardSecondary
                 self.errorLabel.isHidden = false
             }
         }
@@ -106,7 +128,7 @@ final class InlinePdfSheetView: UIView {
     private let attachment: NoteAttachment
     private let pagesStack = UIStackView()
     private let removeButton = UIButton(type: .system)
-    private var pageViews: [(pageNum: Int, imageView: UIImageView, ratioConstraint: NSLayoutConstraint)] = []
+    private var pageViews: [(pageNum: Int, imageView: UIImageView, ratioConstraint: NSLayoutConstraint, errorLabel: UILabel)] = []
     private var loadedWidth: CGFloat = 0
 
     var onOpen: ((String, Int) -> Void)?
@@ -138,12 +160,25 @@ final class InlinePdfSheetView: UIView {
             let tap = UITapGestureRecognizer(target: self, action: #selector(handlePageTap(_:)))
             iv.addGestureRecognizer(tap)
 
+            let errLbl = UILabel()
+            errLbl.text = "No se pudo mostrar la página \(p)"
+            errLbl.font = .systemFont(ofSize: 12.5)
+            errLbl.textColor = AtrilColors.textSecondary
+            errLbl.textAlignment = .center
+            errLbl.isHidden = true
+            errLbl.translatesAutoresizingMaskIntoConstraints = false
+            iv.addSubview(errLbl)
+            NSLayoutConstraint.activate([
+                errLbl.centerXAnchor.constraint(equalTo: iv.centerXAnchor),
+                errLbl.centerYAnchor.constraint(equalTo: iv.centerYAnchor)
+            ])
+
             let ratioConstraint = iv.heightAnchor.constraint(equalTo: iv.widthAnchor, multiplier: 1.294)
             ratioConstraint.priority = .required
             ratioConstraint.isActive = true
 
             pagesStack.addArrangedSubview(iv)
-            pageViews.append((p, iv, ratioConstraint))
+            pageViews.append((p, iv, ratioConstraint, errLbl))
         }
 
         NSLayoutConstraint.activate([
@@ -176,18 +211,30 @@ final class InlinePdfSheetView: UIView {
         let scale: CGFloat = 1.5
         for item in pageViews {
             AtrilRepository.shared.renderThumbnail(for: attachment, pageNumber: item.pageNum, targetWidthPoints: targetWidth, scale: scale) { [weak self] img in
-                guard let self = self, let img = img, img.size.width > 0 else { return }
+                guard let self = self else { return }
+                guard let img = img, img.size.width > 0 else {
+                    item.imageView.backgroundColor = AtrilColors.cardSecondary
+                    item.errorLabel.isHidden = false
+                    return
+                }
+                item.errorLabel.isHidden = true
+                item.imageView.backgroundColor = .white
                 item.imageView.image = img
-                let ratio = max(0.4, min(2.2, img.size.height / img.size.width))
-                if abs(item.ratioConstraint.multiplier - ratio) > 0.02 {
-                    item.ratioConstraint.isActive = false
-                    let updated = item.imageView.heightAnchor.constraint(equalTo: item.imageView.widthAnchor, multiplier: ratio)
-                    updated.priority = .required
-                    updated.isActive = true
-                    if let idx = self.pageViews.firstIndex(where: { $0.pageNum == item.pageNum }) {
-                        self.pageViews[idx].ratioConstraint = updated
+                let ratio = max(0.35, min(2.4, img.size.height / img.size.width))
+                if let idx = self.pageViews.firstIndex(where: { $0.pageNum == item.pageNum }),
+                   abs(self.pageViews[idx].ratioConstraint.multiplier - ratio) > 0.02 {
+                    DispatchQueue.main.async { [weak self] in
+                        guard let self = self,
+                              let currentIdx = self.pageViews.firstIndex(where: { $0.pageNum == item.pageNum }) else { return }
+                        self.pageViews[currentIdx].ratioConstraint.isActive = false
+                        let updated = item.imageView.heightAnchor.constraint(equalTo: item.imageView.widthAnchor, multiplier: ratio)
+                        updated.priority = .required
+                        updated.isActive = true
+                        self.pageViews[currentIdx].ratioConstraint = updated
+                        self.invalidateIntrinsicContentSize()
+                        self.setNeedsLayout()
+                        self.superview?.setNeedsLayout()
                     }
-                    self.invalidateIntrinsicContentSize()
                 }
             }
         }

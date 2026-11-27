@@ -283,26 +283,29 @@ final class AtrilRepository {
                         rendered = UIImage(cgImage: cgImg)
                     }
                 }
-            } else if let pdfDoc = PDFDocument(url: url),
+                if rendered == nil {
+                    rendered = UIImage(contentsOfFile: url.path)
+                }
+            } else if let pdfDoc = PDFDocument(url: url) ?? self.loadBinaryData(forAttachmentId: attachment.id).flatMap({ PDFDocument(data: $0) }),
                       let page = pdfDoc.page(at: max(0, pageNumber - 1)) {
-                let pageBounds = page.bounds(for: .cropBox)
-                let aspect = pageBounds.width > 0 ? (pageBounds.height / pageBounds.width) : 1.33
+                let rawBounds = page.bounds(for: .cropBox)
+                let rotated = (page.rotation % 180) != 0
+                let effectiveW = rotated ? rawBounds.height : rawBounds.width
+                let effectiveH = rotated ? rawBounds.width : rawBounds.height
+                let aspect = effectiveW > 0 ? (effectiveH / effectiveW) : 1.33
                 let renderW = CGFloat(min(1800, pixelWidth))
-                let renderH = max(120, renderW * aspect)
+                let renderH = max(120, (renderW * aspect).rounded())
+                let targetSize = CGSize(width: renderW, height: renderH)
+
+                let thumb = page.thumbnail(of: targetSize, for: .cropBox)
                 let format = UIGraphicsImageRendererFormat()
                 format.scale = 1.0
                 format.opaque = true
-                let renderer = UIGraphicsImageRenderer(size: CGSize(width: renderW, height: renderH), format: format)
+                let renderer = UIGraphicsImageRenderer(size: targetSize, format: format)
                 rendered = renderer.image { ctx in
                     UIColor.white.setFill()
-                    ctx.fill(CGRect(x: 0, y: 0, width: renderW, height: renderH))
-                    ctx.cgContext.translateBy(x: 0, y: renderH)
-                    ctx.cgContext.scaleBy(x: 1.0, y: -1.0)
-                    let sx = renderW / max(1, pageBounds.width)
-                    let sy = renderH / max(1, pageBounds.height)
-                    ctx.cgContext.scaleBy(x: sx, y: sy)
-                    ctx.cgContext.translateBy(x: -pageBounds.minX, y: -pageBounds.minY)
-                    page.draw(with: .cropBox, to: ctx.cgContext)
+                    ctx.fill(CGRect(origin: .zero, size: targetSize))
+                    thumb.draw(in: CGRect(origin: .zero, size: targetSize))
                 }
             }
 
@@ -353,6 +356,18 @@ final class AtrilRepository {
     }
 
     // MARK: - Storage Telemetry & ZIP Backup / Restore
+
+    func getFastStorageStatus(notes: [Note]) -> StorageStatus {
+        let attCount = notes.reduce(0) { $0 + $1.attachments.count }
+        let totalAttBytes = notes.reduce(Int64(0)) { $0 + NoteLogic.getNoteTotalBytes($1) }
+        return StorageStatus(
+            attachmentsBytes: totalAttBytes,
+            noteCount: notes.count,
+            attachmentCount: attCount,
+            deviceFreeBytes: nil,
+            isNearLimit: false
+        )
+    }
 
     func getStorageStatus(notes: [Note]) -> StorageStatus {
         let attCount = notes.reduce(0) { $0 + $1.attachments.count }

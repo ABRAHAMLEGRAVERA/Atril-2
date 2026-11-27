@@ -405,8 +405,12 @@ final class NotesSplitContainerViewController: UIViewController,
         scheduleDebouncedSave(noteId: noteId)
 
         let visible = NoteLogic.filterAndSortNotes(allNotes, query: searchQuery, tab: filterTab)
-        let storage = AtrilRepository.shared.getStorageStatus(notes: allNotes)
+        let storage = AtrilRepository.shared.getFastStorageStatus(notes: allNotes)
         sidebarVC.update(notes: visible, selectedNoteId: selectedNoteId, storageStatus: storage, searchQuery: searchQuery)
+    }
+
+    func noteEditorDidFailImport(_ message: String) {
+        showToast(message, isError: true)
     }
 
     func noteEditorDidImportItems(_ noteId: String, items: [(fileName: String, mimeType: String?, data: Data)], insertContext: (blockId: String?, cursorPos: Int?)) {
