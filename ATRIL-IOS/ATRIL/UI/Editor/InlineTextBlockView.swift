@@ -53,6 +53,26 @@ final class InlineTextBlockView: UIView, UITextViewDelegate {
         fatalError("init(coder:) has not been implemented")
     }
 
+    var currentText: String { return textView.text ?? "" }
+
+    /// Nearest paragraph boundary to `point` (in this view's coordinates), used as a drop slot while reordering sheets.
+    /// `offset` is a UTF-16 offset; `lineY` is the y of the boundary line in this view's coordinates.
+    func dropPosition(atPointInSelf point: CGPoint) -> (offset: Int, lineY: CGFloat)? {
+        let text = currentText as NSString
+        guard text.length > 0, let pos = textView.closestPosition(to: point) else { return nil }
+        let raw = textView.offset(from: textView.beginningOfDocument, to: pos)
+        let clamped = max(0, min(text.length, raw))
+        let paragraph = text.paragraphRange(for: NSRange(location: min(clamped, text.length - 1), length: 0))
+        let start = paragraph.location
+        let end = NSMaxRange(paragraph)
+        let chosen = (clamped - start) <= (end - clamped) ? start : end
+        guard let chosenPos = textView.position(from: textView.beginningOfDocument, offset: chosen) else { return nil }
+        let caret = textView.caretRect(for: chosenPos)
+        let endsWithNewline = text.length > 0 && text.character(at: text.length - 1) == 10
+        let y = (chosen == text.length && !endsWithNewline) ? caret.maxY : caret.minY
+        return (chosen, y)
+    }
+
     func update(text: String, minHeight: CGFloat) {
         if !textView.isFirstResponder && textView.text != text {
             textView.text = text

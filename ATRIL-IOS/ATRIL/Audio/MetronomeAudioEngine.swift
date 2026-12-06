@@ -22,13 +22,23 @@ final class MetronomeAudioEngine {
     private let schedulerQueue = DispatchQueue(label: "com.atril.metronome.scheduler", qos: .userInteractive)
     private var timer: DispatchSourceTimer?
 
-    private(set) var isRunning: Bool = false
-    private(set) var bpm: Int = 120
-    private(set) var timeSignature: TimeSignature = .fourFour
-    private(set) var subdivision: RhythmicSubdivision = .quarter
-    private(set) var accents: [BeatAccent] = MusicStudioMath.defaultAccents(for: .fourFour)
-    private(set) var currentBeat: Int?
-    private(set) var beatTick: Int = 0
+    // State is owned by `schedulerQueue`. Public getters read through the queue so the UI thread never sees
+    // a half-mutated array while the scheduler is running.
+    private var _isRunning = false
+    private var _bpm = 120
+    private var _timeSignature: TimeSignature = .fourFour
+    private var _subdivision: RhythmicSubdivision = .quarter
+    private var _accents: [BeatAccent] = MusicStudioMath.defaultAccents(for: .fourFour)
+    private var _currentBeat: Int?
+    private var _beatTick = 0
+
+    var isRunning: Bool { return schedulerQueue.sync { _isRunning } }
+    var bpm: Int { return schedulerQueue.sync { _bpm } }
+    var timeSignature: TimeSignature { return schedulerQueue.sync { _timeSignature } }
+    var subdivision: RhythmicSubdivision { return schedulerQueue.sync { _subdivision } }
+    var accents: [BeatAccent] { return schedulerQueue.sync { _accents } }
+    var currentBeat: Int? { return schedulerQueue.sync { _currentBeat } }
+    var beatTick: Int { return schedulerQueue.sync { _beatTick } }
 
     private var tapHistoryMs: [Double] = []
     private var nextStepIndex: Int = 0
@@ -51,6 +61,12 @@ final class MetronomeAudioEngine {
             selector: #selector(handleInterruption(_:)),
             name: AVAudioSession.interruptionNotification,
             object: nil
+        )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleEngineConfigurationChange(_:)),
+            name: .AVAudioEngineConfigurationChange,
+            object: audioEngine
         )
     }
 
@@ -76,11 +92,22 @@ final class MetronomeAudioEngine {
         }
     }
 
-    private func notifyBeat(beatIndex: Int, tick: Int) {
+    /// Must be called on the main thread.
+    private func notifyBeatOnMain(beatIndex: Int, tick: Int) {
+        for obj in observers.allObjects {
+            (obj as? MetronomeObserver)?.metronomeDidTickBeat(self, beatIndex: beatIndex, beatTick: tick)
+        }
+    }
+
+    /// Route changes (headphones, Bluetooth, speaker) stop the engine; bring the click back without losing the tempo.
+    @objc private func handleEngineConfigurationChange(_ notification: Notification) {
         DispatchQueue.main.async { [weak self] in
-            guard let self = self else { return }
-            for obj in self.observers.allObjects {
-                (obj as? MetronomeObserver)?.metronomeDidTickBeat(self, beatIndex: beatIndex, beatTick: tick)
+            guard let self = self, self.isRunning else { return }
+            do {
+                if !self.audioEngine.isRunning { try self.audioEngine.start() }
+                if !self.playerNode.isPlaying { self.playerNode.play() }
+            } catch {
+                self.stop()
             }
         }
     }
@@ -123,11 +150,11 @@ final class MetronomeAudioEngine {
         }
 
         schedulerQueue.sync {
-            isRunning = true
+            _isRunning = true
             nextStepIndex = 0
-            beatTick = 0
-            currentBeat = 0
-            let leadNs: UInt64 = 45_000_000
+            _beatTick = 0
+            _currentBeat = 0
+            let leadNs: UInt64 = 60_000_000
             nextStepHostTime = mach_absolute_time() + nanosToHostTicks(leadNs)
         }
 
@@ -139,8 +166,8 @@ final class MetronomeAudioEngine {
         schedulerQueue.sync {
             timer?.cancel()
             timer = nil
-            isRunning = false
-            currentBeat = nil
+            _isRunning = false
+            _currentBeat = nil
             nextStepIndex = 0
         }
         playerNode.stop()
@@ -149,11 +176,14 @@ final class MetronomeAudioEngine {
 
     func setBpm(_ next: Int) {
         let clamped = MusicStudioMath.clampBpm(next)
-        guard clamped != bpm else { return }
+        var changed = false
         schedulerQueue.sync {
-            bpm = clamped
+            if clamped != _bpm {
+                _bpm = clamped
+                changed = true
+            }
         }
-        notifyState()
+        if changed { notifyState() }
     }
 
     func adjustBpm(_ delta: Int) {
@@ -161,37 +191,46 @@ final class MetronomeAudioEngine {
     }
 
     func setTimeSignature(_ signature: TimeSignature) {
-        guard signature != timeSignature else { return }
+        var changed = false
         schedulerQueue.sync {
-            timeSignature = signature
-            accents = MusicStudioMath.resizeAccents(accents, for: signature)
+            guard signature != _timeSignature else { return }
+            changed = true
+            _timeSignature = signature
+            _accents = MusicStudioMath.resizeAccents(_accents, for: signature)
+            // Restart the bar on the next scheduled pulse; the host-time grid is untouched, so the tempo never glitches.
             nextStepIndex = 0
-            if isRunning {
-                currentBeat = 0
+            if _isRunning {
+                _currentBeat = 0
             }
         }
-        notifyState()
+        if changed { notifyState() }
     }
 
     func setSubdivision(_ next: RhythmicSubdivision) {
-        guard next != subdivision else { return }
+        var changed = false
         schedulerQueue.sync {
-            subdivision = next
-            nextStepIndex = 0
+            guard next != _subdivision else { return }
+            changed = true
+            // Keep the current beat: continue from the next beat boundary expressed in the new subdivision units.
+            let oldCount = max(1, MusicStudioMath.subdivisionCount(for: _subdivision))
+            let newCount = max(1, MusicStudioMath.subdivisionCount(for: next))
+            let beatsDone = (nextStepIndex + oldCount - 1) / oldCount
+            nextStepIndex = beatsDone * newCount
+            _subdivision = next
         }
-        notifyState()
+        if changed { notifyState() }
     }
 
     func cycleAccent(at index: Int) {
         schedulerQueue.sync {
-            guard index >= 0 && index < accents.count else { return }
-            accents[index] = MusicStudioMath.cycleAccent(accents[index])
+            guard index >= 0 && index < _accents.count else { return }
+            _accents[index] = MusicStudioMath.cycleAccent(_accents[index])
         }
         notifyState()
     }
 
     func tapTempo() {
-        let nowMs = CFAbsoluteTimeGetCurrent() * 1000.0
+        let nowMs = ProcessInfo.processInfo.systemUptime * 1000.0
         let res = MusicStudioMath.computeTapTempoBpm(previousTapsMs: tapHistoryMs, nowMs: nowMs)
         tapHistoryMs = res.nextTaps
         if let newBpm = res.bpm {
@@ -213,18 +252,18 @@ final class MetronomeAudioEngine {
     }
 
     private func scheduleLookahead() {
-        guard isRunning else { return }
+        guard _isRunning else { return }
         let nowHost = mach_absolute_time()
         let lookaheadTicks = nanosToHostTicks(120_000_000) // 120ms lookahead
         let horizon = nowHost + lookaheadTicks
 
         while nextStepHostTime <= horizon {
-            let subCount = max(1, MusicStudioMath.subdivisionCount(for: subdivision))
-            let beatCount = max(1, accents.count)
+            let subCount = max(1, MusicStudioMath.subdivisionCount(for: _subdivision))
+            let beatCount = max(1, _accents.count)
             let beatIdx = (nextStepIndex / subCount) % beatCount
             let subStep = nextStepIndex % subCount
-            let accent = accents[beatIdx]
-            let stepSec = MusicStudioMath.subdivisionStepSeconds(bpm: bpm, subdivision: subdivision)
+            let accent = _accents[beatIdx]
+            let stepSec = MusicStudioMath.subdivisionStepSeconds(bpm: _bpm, subdivision: _subdivision)
 
             let scheduleTime = AVAudioTime(hostTime: nextStepHostTime)
 
@@ -238,13 +277,22 @@ final class MetronomeAudioEngine {
             }
 
             if subStep == 0 {
-                let tickNumber = beatTick + 1
-                beatTick = tickNumber
-                let delayNs = hostTicksToNanos(nextStepHostTime > nowHost ? (nextStepHostTime - nowHost) : 0)
+                let tickNumber = _beatTick + 1
+                _beatTick = tickNumber
+                // The click leaves the speaker `outputLatency` after its host time: delay the visual beat by the same
+                // amount so eyes and ears stay together (matters most with Bluetooth outputs).
+                let latencyNs = UInt64(max(0, AVAudioSession.sharedInstance().outputLatency) * 1_000_000_000.0)
+                let aheadTicks = nextStepHostTime > nowHost ? (nextStepHostTime - nowHost) : 0
+                let delayNs = hostTicksToNanos(aheadTicks) + latencyNs
                 DispatchQueue.main.asyncAfter(deadline: .now() + .nanoseconds(Int(delayNs))) { [weak self] in
-                    guard let self = self, self.isRunning else { return }
-                    self.currentBeat = beatIdx
-                    self.notifyBeat(beatIndex: beatIdx, tick: tickNumber)
+                    guard let self = self else { return }
+                    var stillRunning = false
+                    self.schedulerQueue.sync {
+                        stillRunning = self._isRunning
+                        if stillRunning { self._currentBeat = beatIdx }
+                    }
+                    guard stillRunning else { return }
+                    self.notifyBeatOnMain(beatIndex: beatIdx, tick: tickNumber)
                 }
             }
 

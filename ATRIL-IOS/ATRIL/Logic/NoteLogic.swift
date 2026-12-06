@@ -1,5 +1,13 @@
 import Foundation
 
+/// Where a dragged sheet (image / PDF) is dropped inside a note.
+enum SheetDropTarget: Equatable {
+    case before(blockId: String)
+    case after(blockId: String)
+    /// Inside a text block at a UTF-16 offset (the block is split in two).
+    case inText(blockId: String, utf16Offset: Int)
+}
+
 enum NoteLogic {
     private static let imageExtensions: Set<String> = [
         "png", "jpg", "jpeg", "webp", "gif", "bmp", "heic", "heif", "avif", "tif", "tiff"
@@ -250,9 +258,77 @@ enum NoteLogic {
         return ensureBookendTextBlocks(merged)
     }
 
+    // MARK: - Sheet reordering
+
+    private static func mergeAdjacentTextBlocks(_ blocks: [NoteBlock]) -> [NoteBlock] {
+        var merged: [NoteBlock] = []
+        for block in blocks {
+            if block.type == .text, let last = merged.last, last.type == .text {
+                let prev = last.text ?? ""
+                let next = block.text ?? ""
+                let combined: String
+                if !prev.isEmpty && !next.isEmpty {
+                    combined = "\(prev)\n\(next)"
+                } else {
+                    combined = prev.isEmpty ? next : prev
+                }
+                merged[merged.count - 1] = NoteBlock(id: last.id, text: combined)
+            } else {
+                merged.append(block)
+            }
+        }
+        return merged
+    }
+
+    /// Moves one sheet block to a new position. Attachment ids, block ids of the sheets and all text are preserved.
+    /// Returns nil when the move is invalid (unknown sheet/target); returns `blocks` unchanged for a no-op move.
+    static func moveSheet(_ blocks: [NoteBlock], attachmentId: String, to target: SheetDropTarget) -> [NoteBlock]? {
+        guard let movingIdx = blocks.firstIndex(where: { $0.type == .sheet && $0.attachmentId == attachmentId }) else {
+            return nil
+        }
+        let moving = blocks[movingIdx]
+        var remaining = blocks
+        remaining.remove(at: movingIdx)
+
+        switch target {
+        case .before(let blockId), .after(let blockId):
+            guard blockId != moving.id,
+                  let targetIdx = remaining.firstIndex(where: { $0.id == blockId }) else { return nil }
+            var insertAt = targetIdx
+            if case .after = target { insertAt += 1 }
+            remaining.insert(moving, at: insertAt)
+
+        case .inText(let blockId, let offset):
+            guard let textIdx = remaining.firstIndex(where: { $0.id == blockId && $0.type == .text }) else { return nil }
+            let full = (remaining[textIdx].text ?? "") as NSString
+            let safe = max(0, min(full.length, offset))
+            let before = full.substring(to: safe).replacingOccurrences(of: "\\s+$", with: "", options: .regularExpression)
+            let after = full.substring(from: safe).replacingOccurrences(of: "^\\s+", with: "", options: .regularExpression)
+            let replacement = [
+                NoteBlock(id: remaining[textIdx].id, text: before),
+                moving,
+                NoteBlock(id: createId(prefix: "blk"), text: after)
+            ]
+            remaining.replaceSubrange(textIdx...textIdx, with: replacement)
+        }
+
+        let result = ensureBookendTextBlocks(mergeAdjacentTextBlocks(remaining), noteId: nil)
+        return result == blocks ? blocks : result
+    }
+
+    /// Safety net used before persisting a reorder: every sheet must still be present exactly once.
+    static func sheetIdsPreserved(before: [NoteBlock], after: [NoteBlock]) -> Bool {
+        func ids(_ blocks: [NoteBlock]) -> [String] {
+            return blocks.compactMap { $0.type == .sheet ? $0.attachmentId : nil }.sorted()
+        }
+        return ids(before) == ids(after)
+    }
+
     static func buildNoteSlides(_ note: Note) -> [ReaderSlide] {
         var slides: [ReaderSlide] = []
-        for att in note.attachments {
+        // Reader order always follows the visual order of the sheets inside the note.
+        let ordered = orderAttachmentsByBlocks(normalizeNoteBlocks(note), attachments: note.attachments)
+        for att in ordered {
             if att.kind == .image {
                 slides.append(ReaderSlide(
                     attachmentId: att.id,

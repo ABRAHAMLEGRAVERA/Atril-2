@@ -15,12 +15,12 @@ final class BackupViewController: UIViewController, UIDocumentPickerDelegate {
     private let summaryTitleLabel = UILabel()
     private let summaryBytesLabel = UILabel()
     private let optimizeSwitch = UISwitch()
-    private let exportButton = UIButton(type: .system)
-    private let restoreButton = UIButton(type: .system)
+    private let exportButton = AtrilButton(type: .system)
+    private let restoreButton = AtrilButton(type: .system)
     private let inspectionCard = UIView()
     private let inspectionLabel = UILabel()
-    private let mergeButton = UIButton(type: .system)
-    private let replaceButton = UIButton(type: .system)
+    private let mergeButton = AtrilButton(type: .system)
+    private let replaceButton = AtrilButton(type: .system)
 
     init(storageStatus: StorageStatus, optimizeImagesFor16GB: Bool) {
         self.storageStatus = storageStatus
@@ -52,7 +52,7 @@ final class BackupViewController: UIViewController, UIDocumentPickerDelegate {
         titleLbl.translatesAutoresizingMaskIntoConstraints = false
         header.addSubview(titleLbl)
 
-        let closeBtn = UIButton(type: .system)
+        let closeBtn = AtrilButton(type: .system)
         let xCfg = UIImage.SymbolConfiguration(pointSize: 15, weight: .semibold)
         closeBtn.setImage(UIImage(systemName: "xmark", withConfiguration: xCfg), for: .normal)
         closeBtn.tintColor = AtrilColors.textSecondary

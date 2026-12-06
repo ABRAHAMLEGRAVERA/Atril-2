@@ -1,27 +1,35 @@
 import UIKit
 
 final class TunerViewController: UIViewController {
+    private enum DefaultsKey {
+        static let instrument = "atril.tuner.instrument"
+        static let tuning = "atril.tuner.tuning"
+        static let a4 = "atril.tuner.a4"
+        static let refTone = "atril.tuner.refTone"
+    }
+
     private let audioEngine = TunerAudioEngine()
+    private let tracker = TunerTracker()
 
     private var instrument: TunerInstrument = .guitar
+    private var tuning: TunerTuning = MusicStudioMath.defaultTuning(for: .guitar)
     private var a4Hz: Double = 440.0
     private var lockedMidi: Int?
     private var playRefToneOnTap: Bool = true
     private var listening: Bool = false
     private var micError: String?
-    private var detected: DetectedNoteInfo?
+    private var reading: TunerReading?
+    private var highlightedStringIndex: Int?
 
-    // Pitch smoothing, octave-glitch rejection, and 60 FPS needle interpolation
-    private var recentFreqs: [Double] = []
-    private var pendingSwitchMidi: Int?
-    private var pendingSwitchStreak: Int = 0
-    private var lastDetectedTime: CFAbsoluteTime = 0
-    private var targetCents: Double = 0
-    private var displayedCents: Double = 0
+    // Needle: the target comes from the tracker (same value as the text readouts); the display value
+    // follows it with a frame-time based exponential filter, independent of the display refresh rate.
+    private var needleTarget: Double = 0
+    private var displayedNeedle: Double = 0
+    private var lastFrameTimestamp: CFTimeInterval = 0
     private var displayLink: CADisplayLink?
 
     private let instrumentControl = UISegmentedControl(items: ["GUITARRA", "BAJO"])
-    private let a4Button = UIButton(type: .system)
+    private let a4Button = AtrilButton(type: .system)
     private let titleLbl = UILabel()
     private var headerLeading: NSLayoutConstraint!
     private var rightHeaderTrailing: NSLayoutConstraint!
@@ -36,19 +44,23 @@ final class TunerViewController: UIViewController {
     private let gaugeView = TunerGaugeView()
     private let centsLabel = UILabel()
 
+    private let tuningButton = AtrilButton(type: .system)
     private let modeLabel = UILabel()
-    private let speakerButton = UIButton(type: .system)
+    private let speakerButton = AtrilButton(type: .system)
     private let stringsContainer = UIStackView()
     private var stringButtons: [(spec: TunerStringSpec, button: UIButton)] = []
 
     private let micStatusLabel = UILabel()
-    private let micButton = UIButton(type: .system)
+    private let micButton = AtrilButton(type: .system)
     private let adaptiveGrid = UIStackView()
 
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = AtrilColors.bgPrimary
+        loadPreferences()
         setupUI()
+        applyTrackerConfiguration()
+        applySearchRange()
         syncUI()
     }
 
@@ -57,10 +69,13 @@ final class TunerViewController: UIViewController {
         if listening {
             stopMicrophone()
         }
+        audioEngine.stopReferenceTone()
     }
 
     deinit {
         stopDisplayLink()
+        audioEngine.stopMicrophone()
+        audioEngine.stopReferenceTone()
     }
 
     override func viewDidLayoutSubviews() {
@@ -113,7 +128,7 @@ final class TunerViewController: UIViewController {
         titleLbl.translatesAutoresizingMaskIntoConstraints = false
         header.addSubview(titleLbl)
 
-        instrumentControl.selectedSegmentIndex = 0
+        instrumentControl.selectedSegmentIndex = instrument == .bass ? 1 : 0
         instrumentControl.backgroundColor = UIColor(hex: 0x202026)
         instrumentControl.selectedSegmentTintColor = UIColor(hex: 0x2E2E36)
         instrumentControl.setTitleTextAttributes([
@@ -226,6 +241,9 @@ final class TunerViewController: UIViewController {
 
         modeLabel.font = .systemFont(ofSize: 12.5)
         modeLabel.textColor = UIColor(hex: 0xD1D1D6)
+        modeLabel.numberOfLines = 2
+        modeLabel.adjustsFontSizeToFitWidth = true
+        modeLabel.minimumScaleFactor = 0.85
         modeLabel.lineBreakMode = .byTruncatingTail
         modeLabel.translatesAutoresizingMaskIntoConstraints = false
 
@@ -236,9 +254,10 @@ final class TunerViewController: UIViewController {
         modeCard.addSubview(modeLabel)
         modeCard.addSubview(speakerButton)
         NSLayoutConstraint.activate([
-            modeCard.heightAnchor.constraint(equalToConstant: 46),
+            modeCard.heightAnchor.constraint(greaterThanOrEqualToConstant: 46),
             modeLabel.leadingAnchor.constraint(equalTo: modeCard.leadingAnchor, constant: 14),
-            modeLabel.centerYAnchor.constraint(equalTo: modeCard.centerYAnchor),
+            modeLabel.topAnchor.constraint(equalTo: modeCard.topAnchor, constant: 6),
+            modeLabel.bottomAnchor.constraint(equalTo: modeCard.bottomAnchor, constant: -6),
             modeLabel.trailingAnchor.constraint(lessThanOrEqualTo: speakerButton.leadingAnchor, constant: -8),
             speakerButton.trailingAnchor.constraint(equalTo: modeCard.trailingAnchor, constant: -8),
             speakerButton.centerYAnchor.constraint(equalTo: modeCard.centerYAnchor),
@@ -258,6 +277,29 @@ final class TunerViewController: UIViewController {
         micButton.heightAnchor.constraint(equalToConstant: 54).isActive = true
         micButton.addTarget(self, action: #selector(handleToggleMic), for: .touchUpInside)
 
+        tuningButton.backgroundColor = AtrilColors.card
+        tuningButton.layer.cornerRadius = 12
+        tuningButton.layer.borderWidth = 1
+        tuningButton.layer.borderColor = AtrilColors.borderSubtle.cgColor
+        tuningButton.setTitleColor(AtrilColors.textPrimary, for: .normal)
+        tuningButton.titleLabel?.font = .systemFont(ofSize: 14, weight: .semibold)
+        tuningButton.titleLabel?.lineBreakMode = .byTruncatingTail
+        tuningButton.contentHorizontalAlignment = .leading
+        tuningButton.contentEdgeInsets = UIEdgeInsets(top: 0, left: 14, bottom: 0, right: 34)
+        tuningButton.showsMenuAsPrimaryAction = true
+        tuningButton.accessibilityLabel = "Seleccionar afinación"
+        tuningButton.heightAnchor.constraint(equalToConstant: 44).isActive = true
+        let chevron = UIImageView(image: UIImage(systemName: "chevron.up.chevron.down", withConfiguration: UIImage.SymbolConfiguration(pointSize: 12, weight: .semibold)))
+        chevron.tintColor = AtrilColors.textMuted
+        chevron.isUserInteractionEnabled = false
+        chevron.translatesAutoresizingMaskIntoConstraints = false
+        tuningButton.addSubview(chevron)
+        NSLayoutConstraint.activate([
+            chevron.trailingAnchor.constraint(equalTo: tuningButton.trailingAnchor, constant: -14),
+            chevron.centerYAnchor.constraint(equalTo: tuningButton.centerYAnchor)
+        ])
+
+        bottomCol.addArrangedSubview(tuningButton)
         bottomCol.addArrangedSubview(modeCard)
         bottomCol.addArrangedSubview(stringsContainer)
         bottomCol.addArrangedSubview(micStatusLabel)
@@ -301,12 +343,66 @@ final class TunerViewController: UIViewController {
         rebuildStringsGrid()
     }
 
+    // MARK: - Preferences
+
+    private func loadPreferences() {
+        let defaults = UserDefaults.standard
+        if let raw = defaults.string(forKey: DefaultsKey.instrument), let saved = TunerInstrument(rawValue: raw) {
+            instrument = saved
+        }
+        tuning = MusicStudioMath.tuning(withId: defaults.string(forKey: DefaultsKey.tuning), instrument: instrument)
+        let savedA4 = defaults.double(forKey: DefaultsKey.a4)
+        if savedA4 == 432.0 || savedA4 == 440.0 {
+            a4Hz = savedA4
+        }
+        if defaults.object(forKey: DefaultsKey.refTone) != nil {
+            playRefToneOnTap = defaults.bool(forKey: DefaultsKey.refTone)
+        }
+        instrumentControl.selectedSegmentIndex = instrument == .bass ? 1 : 0
+    }
+
+    private func savePreferences() {
+        let defaults = UserDefaults.standard
+        defaults.set(instrument.rawValue, forKey: DefaultsKey.instrument)
+        defaults.set(tuning.id, forKey: DefaultsKey.tuning)
+        defaults.set(a4Hz, forKey: DefaultsKey.a4)
+        defaults.set(playRefToneOnTap, forKey: DefaultsKey.refTone)
+    }
+
+    // MARK: - Detector / tracker configuration
+
+    private func applyTrackerConfiguration() {
+        var cfg = tracker.configuration
+        cfg.a4Hz = a4Hz
+        tracker.configuration = cfg
+        tracker.lockedMidi = lockedMidi
+    }
+
+    private func applySearchRange() {
+        if let locked = lockedMidi {
+            let target = MusicStudioMath.midiToFrequency(locked, a4Hz: a4Hz)
+            audioEngine.setSearchRange(MusicStudioMath.lockedSearchRange(targetFrequency: target))
+        } else {
+            audioEngine.setSearchRange(MusicStudioMath.freeSearchRange(for: instrument))
+        }
+    }
+
+    private func resetReading() {
+        tracker.reset()
+        tracker.lockedMidi = lockedMidi
+        reading = nil
+        needleTarget = 0
+        highlightedStringIndex = nil
+    }
+
+    // MARK: - Strings grid & tuning menu
+
     private func rebuildStringsGrid() {
         stringsContainer.arrangedSubviews.forEach { $0.removeFromSuperview() }
         stringButtons.removeAll()
 
-        let specs = instrument == .guitar ? MusicStudioMath.guitarStrings : MusicStudioMath.bassStrings
-        let cols = instrument == .guitar ? 3 : 2
+        let specs = tuning.strings
+        let cols = specs.count <= 4 ? 2 : 3
         let rowCount = Int(ceil(Double(specs.count) / Double(cols)))
 
         for r in 0..<rowCount {
@@ -318,182 +414,218 @@ final class TunerViewController: UIViewController {
                 let idx = r * cols + c
                 if idx < specs.count {
                     let spec = specs[idx]
-                    let btn = UIButton(type: .system)
+                    let btn = AtrilButton(type: .system)
                     btn.tag = spec.midi
                     btn.layer.cornerRadius = 12
                     btn.layer.borderWidth = 1
                     btn.titleLabel?.numberOfLines = 2
                     btn.titleLabel?.textAlignment = .center
                     btn.heightAnchor.constraint(equalToConstant: 58).isActive = true
+                    btn.accessibilityLabel = "Cuerda \(spec.label)"
                     btn.addTarget(self, action: #selector(handleStringTap(_:)), for: .touchUpInside)
                     row.addArrangedSubview(btn)
                     stringButtons.append((spec, btn))
+                } else {
+                    // Keep column widths equal on the last, partially filled row.
+                    let spacer = UIView()
+                    row.addArrangedSubview(spacer)
                 }
             }
             stringsContainer.addArrangedSubview(row)
         }
     }
 
+    private func rebuildTuningMenu() {
+        let actions = MusicStudioMath.tunings(for: instrument).map { option -> UIAction in
+            UIAction(title: option.name, state: option.id == tuning.id ? .on : .off) { [weak self] _ in
+                self?.selectTuning(option)
+            }
+        }
+        tuningButton.menu = UIMenu(title: "Afinación", children: actions)
+        tuningButton.setTitle("Afinación · \(tuning.name)", for: .normal)
+    }
+
+    private func selectTuning(_ option: TunerTuning) {
+        guard option.id != tuning.id else { return }
+        tuning = option
+        lockedMidi = nil
+        resetReading()
+        applyTrackerConfiguration()
+        applySearchRange()
+        rebuildStringsGrid()
+        savePreferences()
+        syncUI()
+    }
+
+    // MARK: - Needle animation (frame-time based)
+
     private func startDisplayLink() {
-        guard displayLink == nil else { return }
-        let link = CADisplayLink(target: self, selector: #selector(stepNeedleAnimation))
+        if let link = displayLink {
+            link.isPaused = false
+            return
+        }
+        let link = CADisplayLink(target: self, selector: #selector(stepFrame(_:)))
+        link.preferredFramesPerSecond = 60
+        lastFrameTimestamp = 0
         link.add(to: .main, forMode: .common)
         displayLink = link
+    }
+
+    private func wakeDisplayLink() {
+        displayLink?.isPaused = false
     }
 
     private func stopDisplayLink() {
         displayLink?.invalidate()
         displayLink = nil
+        lastFrameTimestamp = 0
     }
 
-    @objc private func stepNeedleAnimation() {
-        let activeDetected = detected != nil
-        let goal = activeDetected ? targetCents : 0.0
-        let diff = goal - displayedCents
+    @objc private func stepFrame(_ link: CADisplayLink) {
+        let timestamp = link.timestamp
+        let dt = lastFrameTimestamp > 0 ? max(0.001, min(0.1, timestamp - lastFrameTimestamp)) : 1.0 / 60.0
+        lastFrameTimestamp = timestamp
 
-        if abs(diff) > 0.08 {
-            displayedCents += diff * 0.28
-            let inTune = activeDetected && abs(displayedCents) <= 5.0
-            gaugeView.update(cents: displayedCents, isDetected: activeDetected, isInTune: inTune)
-        } else if displayedCents != goal {
-            displayedCents = goal
-            let inTune = activeDetected && abs(displayedCents) <= 5.0
-            gaugeView.update(cents: displayedCents, isDetected: activeDetected, isInTune: inTune)
-        }
-    }
-
-    private func handleIncomingFrequency(_ rawFreq: Double) {
-        let now = CFAbsoluteTimeGetCurrent()
-
-        // Guard against impossible jumps > 1.85x or < 0.54x within active tracking without 2-frame confirmation
-        if lockedMidi == nil, let current = detected {
-            let ratio = rawFreq / current.frequency
-            // Reject single-frame octave spike (near 2.0x or 0.5x)
-            if (abs(ratio - 2.0) < 0.08 || abs(ratio - 0.5) < 0.04) && pendingSwitchMidi == nil {
-                pendingSwitchMidi = Int(MusicStudioMath.frequencyToMidiFloat(rawFreq, a4Hz: a4Hz).rounded())
-                pendingSwitchStreak = 1
-                return
-            }
+        // Track expiry also runs here, so a stalled detector can never leave a frozen reading on screen.
+        let mediaNow = CACurrentMediaTime()
+        if reading != nil, tracker.noteMissed(at: mediaNow) {
+            reading = nil
+            highlightedStringIndex = nil
+            updateReadout()
+            refreshStringStyles()
         }
 
-        guard let candidate = MusicStudioMath.analyzeFrequency(rawFreq, a4Hz: a4Hz, lockedMidi: lockedMidi) else {
-            return
-        }
+        let hasReading = reading != nil
+        let goal = hasReading ? needleTarget : 0.0
+        let tau = hasReading ? 0.035 : 0.28
+        displayedNeedle += (goal - displayedNeedle) * (1.0 - exp(-dt / tau))
 
-        // Hysteresis in free mode so note name never flickers on brief transients
-        if lockedMidi == nil, let current = detected, candidate.midi != current.midi {
-            if pendingSwitchMidi == candidate.midi {
-                pendingSwitchStreak += 1
+        let state: TunerGaugeView.NeedleState
+        if let r = reading {
+            if !tracker.isLive(at: mediaNow) {
+                state = .stale
             } else {
-                pendingSwitchMidi = candidate.midi
-                pendingSwitchStreak = 1
+                state = r.status == .inTune ? .inTune : .active
             }
-            if pendingSwitchStreak < 2 {
-                return
-            }
-            // Genuine note switch confirmed: reset smoothing buffers cleanly!
-            recentFreqs.removeAll(keepingCapacity: true)
-            displayedCents = candidate.cents
-        }
-
-        pendingSwitchMidi = nil
-        pendingSwitchStreak = 0
-        lastDetectedTime = now
-
-        recentFreqs.append(rawFreq)
-        if recentFreqs.count > 4 {
-            recentFreqs.removeFirst()
-        }
-        let sorted = recentFreqs.sorted()
-        let medianFreq = sorted[sorted.count / 2]
-        let cleanInfo = MusicStudioMath.analyzeFrequency(medianFreq, a4Hz: a4Hz, lockedMidi: lockedMidi) ?? candidate
-
-        detected = cleanInfo
-        targetCents = cleanInfo.cents
-        updatePitchReadoutOnly()
-    }
-
-    private func handleSignalSilence() {
-        guard detected != nil else { return }
-        if CFAbsoluteTimeGetCurrent() - lastDetectedTime > 0.45 {
-            detected = nil
-            recentFreqs.removeAll(keepingCapacity: true)
-            pendingSwitchMidi = nil
-            pendingSwitchStreak = 0
-            targetCents = 0
-            updatePitchReadoutOnly()
-        }
-    }
-
-    private func updatePitchReadoutOnly() {
-        let specs = instrument == .guitar ? MusicStudioMath.guitarStrings : MusicStudioMath.bassStrings
-        let lockedSpec = specs.first { $0.midi == lockedMidi }
-
-        if let det = detected {
-            let inTune = abs(det.cents) <= 5.0
-            noteReadoutLabel.text = det.label
-            noteReadoutLabel.textColor = inTune ? AtrilColors.green : AtrilColors.textPrimary
-            hzLabel.text = String(format: "%.1f Hz", det.frequency)
-            let roundedCents = Int(det.cents.rounded())
-            centsLabel.text = "\(roundedCents >= 0 ? "+" : "")\(roundedCents) cents"
         } else {
-            noteReadoutLabel.text = lockedSpec?.label ?? "–"
+            state = .idle
+        }
+        gaugeView.setNeedle(cents: displayedNeedle, state: state)
+
+        if !hasReading && abs(displayedNeedle) < 0.05 {
+            displayedNeedle = 0
+            gaugeView.setNeedle(cents: 0, state: .idle)
+            link.isPaused = true
+            lastFrameTimestamp = 0
+        }
+    }
+
+    // MARK: - Detection callbacks
+
+    private func handlePitch(_ sample: PitchSample) {
+        guard listening else { return }
+        guard let r = tracker.process(frequency: sample.frequency, at: sample.timestamp) else { return }
+        let previousStatus = reading?.status
+        reading = r
+        needleTarget = r.needleCents
+        updateReadout()
+        if previousStatus != r.status || highlightedStringIndex != currentNearestStringIndex() {
+            refreshStringStyles()
+        }
+        wakeDisplayLink()
+    }
+
+    private func handleNoPitch(_ timestamp: TimeInterval) {
+        guard listening else { return }
+        if tracker.noteMissed(at: timestamp) {
+            reading = nil
+            highlightedStringIndex = nil
+            updateReadout()
+            refreshStringStyles()
+            wakeDisplayLink()
+        }
+    }
+
+    private func currentNearestStringIndex() -> Int? {
+        guard lockedMidi == nil, let r = reading else { return nil }
+        return MusicStudioMath.nearestStringIndex(frequency: r.frequency, strings: tuning.strings, a4Hz: a4Hz)
+    }
+
+    // MARK: - UI sync
+
+    private func setTextIfNeeded(_ label: UILabel, _ text: String) {
+        if label.text != text { label.text = text }
+    }
+
+    private func signedCentsText(_ cents: Double) -> String {
+        let rounded = Int(cents.rounded())
+        if rounded == 0 { return "0 cents" }
+        return "\(rounded > 0 ? "+" : "−")\(abs(rounded)) cents"
+    }
+
+    private func updateReadout() {
+        let lockedSpec = tuning.strings.first { $0.midi == lockedMidi }
+
+        if let r = reading {
+            let inTune = r.status == .inTune
+            setTextIfNeeded(noteReadoutLabel, r.label)
+            noteReadoutLabel.textColor = inTune ? AtrilColors.green : AtrilColors.textPrimary
+            setTextIfNeeded(hzLabel, String(format: "%.1f Hz", r.frequency))
+            setTextIfNeeded(centsLabel, signedCentsText(r.cents))
+            gaugeView.accessibilityValue = "\(r.label), \(signedCentsText(r.cents))"
+        } else {
+            setTextIfNeeded(noteReadoutLabel, lockedSpec?.label ?? "–")
             noteReadoutLabel.textColor = AtrilColors.textPrimary
-            hzLabel.text = "— Hz"
-            centsLabel.text = "— cents"
-            gaugeView.update(cents: displayedCents, isDetected: false, isInTune: false)
+            setTextIfNeeded(hzLabel, "— Hz")
+            setTextIfNeeded(centsLabel, "— cents")
+            gaugeView.accessibilityValue = "Sin señal"
         }
 
         if !listening {
-            statusLabel.text = "En espera"
+            setTextIfNeeded(statusLabel, "En espera")
             statusLabel.textColor = AtrilColors.textSecondary
-        } else if let det = detected {
-            switch det.status {
+        } else if let r = reading {
+            switch r.status {
             case .inTune:
-                statusLabel.text = "Afinado"
+                setTextIfNeeded(statusLabel, "Afinado")
                 statusLabel.textColor = AtrilColors.green
             case .flat:
-                statusLabel.text = "Bajo (tensar)"
+                setTextIfNeeded(statusLabel, abs(r.cents) > 50 ? "Muy bajo (tensar)" : "Bajo (tensar)")
                 statusLabel.textColor = AtrilColors.gold
             case .sharp:
-                statusLabel.text = "Alto (aflojar)"
+                setTextIfNeeded(statusLabel, abs(r.cents) > 50 ? "Muy alto (aflojar)" : "Alto (aflojar)")
                 statusLabel.textColor = AtrilColors.gold
             }
         } else {
-            statusLabel.text = "Escuchando..."
+            setTextIfNeeded(statusLabel, "Escuchando...")
             statusLabel.textColor = AtrilColors.textSecondary
         }
     }
 
-    private func syncUI() {
-        a4Button.setTitle("A4 = \(Int(a4Hz)) Hz", for: .normal)
-        updatePitchReadoutOnly()
-
-        let specs = instrument == .guitar ? MusicStudioMath.guitarStrings : MusicStudioMath.bassStrings
-        let lockedSpec = specs.first { $0.midi == lockedMidi }
-
-        if let locked = lockedSpec {
-            modeLabel.text = "Fijada: \(locked.label) · Toca otra vez para modo libre"
-        } else {
-            modeLabel.text = "Modo libre · Toca una nota para fijarla"
-        }
-
-        let spkCfg = UIImage.SymbolConfiguration(pointSize: 15, weight: .semibold)
-        if playRefToneOnTap {
-            speakerButton.setImage(UIImage(systemName: "speaker.wave.2.fill", withConfiguration: spkCfg), for: .normal)
-            speakerButton.tintColor = AtrilColors.gold
-            speakerButton.backgroundColor = AtrilColors.gold.withAlphaComponent(0.14)
-        } else {
-            speakerButton.setImage(UIImage(systemName: "speaker.slash.fill", withConfiguration: spkCfg), for: .normal)
-            speakerButton.tintColor = AtrilColors.textMuted
-            speakerButton.backgroundColor = .clear
-        }
-
-        for (spec, btn) in stringButtons {
+    private func refreshStringStyles() {
+        highlightedStringIndex = currentNearestStringIndex()
+        let liveStatus = reading?.status
+        for (idx, item) in stringButtons.enumerated() {
+            let spec = item.spec
+            let btn = item.button
             let hz = MusicStudioMath.midiToFrequency(spec.midi, a4Hz: a4Hz)
             let isLocked = lockedMidi == spec.midi
-            btn.backgroundColor = isLocked ? AtrilColors.gold.withAlphaComponent(0.18) : AtrilColors.card
-            btn.layer.borderColor = isLocked ? AtrilColors.gold.cgColor : AtrilColors.borderSubtle.cgColor
+            let isNearest = highlightedStringIndex == idx
+            let lockedInTune = isLocked && liveStatus == .inTune
+
+            if lockedInTune {
+                btn.backgroundColor = AtrilColors.green.withAlphaComponent(0.16)
+                btn.layer.borderColor = AtrilColors.green.cgColor
+            } else if isLocked {
+                btn.backgroundColor = AtrilColors.gold.withAlphaComponent(0.18)
+                btn.layer.borderColor = AtrilColors.gold.cgColor
+            } else if isNearest {
+                btn.backgroundColor = AtrilColors.card
+                btn.layer.borderColor = AtrilColors.gold.withAlphaComponent(0.5).cgColor
+            } else {
+                btn.backgroundColor = AtrilColors.card
+                btn.layer.borderColor = AtrilColors.borderSubtle.cgColor
+            }
 
             let attr = NSMutableAttributedString(
                 string: "\(spec.label)\n",
@@ -505,12 +637,41 @@ final class TunerViewController: UIViewController {
             ))
             btn.setAttributedTitle(attr, for: .normal)
         }
+    }
+
+    private func syncUI() {
+        a4Button.setTitle("A4 = \(Int(a4Hz)) Hz", for: .normal)
+        rebuildTuningMenu()
+        updateReadout()
+
+        let lockedSpec = tuning.strings.first { $0.midi == lockedMidi }
+        if let locked = lockedSpec {
+            let hz = MusicStudioMath.midiToFrequency(locked.midi, a4Hz: a4Hz)
+            modeLabel.text = String(format: "Fijada: %@ · %.2f Hz · toca otra vez para modo libre", locked.label, hz)
+        } else {
+            modeLabel.text = "Modo libre · toca una cuerda para fijarla y oír su tono"
+        }
+
+        let spkCfg = UIImage.SymbolConfiguration(pointSize: 15, weight: .semibold)
+        if playRefToneOnTap {
+            speakerButton.setImage(UIImage(systemName: "speaker.wave.2.fill", withConfiguration: spkCfg), for: .normal)
+            speakerButton.tintColor = AtrilColors.gold
+            speakerButton.backgroundColor = AtrilColors.gold.withAlphaComponent(0.14)
+            speakerButton.accessibilityLabel = "Tono de referencia activado"
+        } else {
+            speakerButton.setImage(UIImage(systemName: "speaker.slash.fill", withConfiguration: spkCfg), for: .normal)
+            speakerButton.tintColor = AtrilColors.textMuted
+            speakerButton.backgroundColor = .clear
+            speakerButton.accessibilityLabel = "Tono de referencia desactivado"
+        }
+
+        refreshStringStyles()
 
         if let err = micError {
             micStatusLabel.text = err
             micStatusLabel.textColor = UIColor(hex: 0xFF6961)
         } else if listening {
-            micStatusLabel.text = "Micrófono activo · Toca una cuerda para afinar"
+            micStatusLabel.text = "Micrófono activo · toca una cuerda para fijarla"
             micStatusLabel.textColor = UIColor(hex: 0x8E8E93)
         } else {
             micStatusLabel.text = "Pulsa «Iniciar micrófono» para afinar"
@@ -533,32 +694,38 @@ final class TunerViewController: UIViewController {
         }
     }
 
+    // MARK: - Microphone control
+
     private func startMicrophone() {
         micError = nil
-        recentFreqs.removeAll(keepingCapacity: true)
-        pendingSwitchMidi = nil
-        pendingSwitchStreak = 0
-        targetCents = 0
-        displayedCents = 0
-        startDisplayLink()
+        resetReading()
+        displayedNeedle = 0
+        applyTrackerConfiguration()
+        applySearchRange()
 
         audioEngine.startMicrophone(
-            onPitch: { [weak self] freq in
-                self?.handleIncomingFrequency(freq)
+            onPitch: { [weak self] sample in
+                self?.handlePitch(sample)
             },
-            onSignalSilence: { [weak self] in
-                self?.handleSignalSilence()
+            onNoPitch: { [weak self] timestamp in
+                self?.handleNoPitch(timestamp)
             },
             onStateChange: { [weak self] active in
-                self?.listening = active
-                if !active { self?.stopDisplayLink() }
-                self?.syncUI()
+                guard let self = self else { return }
+                self.listening = active
+                if active {
+                    self.startDisplayLink()
+                } else {
+                    self.stopDisplayLink()
+                }
+                self.syncUI()
             },
             onError: { [weak self] msg in
-                self?.micError = msg
-                self?.listening = false
-                self?.stopDisplayLink()
-                self?.syncUI()
+                guard let self = self else { return }
+                self.micError = msg
+                self.listening = false
+                self.stopDisplayLink()
+                self.syncUI()
             }
         )
     }
@@ -567,12 +734,9 @@ final class TunerViewController: UIViewController {
         stopDisplayLink()
         audioEngine.stopMicrophone()
         listening = false
-        detected = nil
-        recentFreqs.removeAll(keepingCapacity: true)
-        pendingSwitchMidi = nil
-        pendingSwitchStreak = 0
-        targetCents = 0
-        displayedCents = 0
+        resetReading()
+        displayedNeedle = 0
+        gaugeView.setNeedle(cents: 0, state: .idle)
         syncUI()
     }
 
@@ -580,26 +744,40 @@ final class TunerViewController: UIViewController {
 
     @objc private func handleInstrumentChanged() {
         instrument = instrumentControl.selectedSegmentIndex == 1 ? .bass : .guitar
+        tuning = MusicStudioMath.defaultTuning(for: instrument)
         lockedMidi = nil
-        recentFreqs.removeAll(keepingCapacity: true)
+        resetReading()
+        applyTrackerConfiguration()
+        applySearchRange()
         rebuildStringsGrid()
+        savePreferences()
         syncUI()
     }
 
     @objc private func handleToggleA4() {
         a4Hz = (a4Hz == 440.0) ? 432.0 : 440.0
+        resetReading()
+        applyTrackerConfiguration()
+        applySearchRange()
+        savePreferences()
         syncUI()
     }
 
     @objc private func handleToggleSpeaker() {
         playRefToneOnTap.toggle()
+        if !playRefToneOnTap {
+            audioEngine.stopReferenceTone()
+        }
+        savePreferences()
         syncUI()
     }
 
     @objc private func handleStringTap(_ sender: UIButton) {
         let midi = sender.tag
         lockedMidi = (lockedMidi == midi) ? nil : midi
-        recentFreqs.removeAll(keepingCapacity: true)
+        resetReading()
+        tracker.lockedMidi = lockedMidi
+        applySearchRange()
         if playRefToneOnTap {
             audioEngine.playReferenceTone(frequency: MusicStudioMath.midiToFrequency(midi, a4Hz: a4Hz))
         }
@@ -615,66 +793,159 @@ final class TunerViewController: UIViewController {
     }
 }
 
-/// Core Graphics semicircular chromatic cents gauge with green center target zone and sharp arrow needle.
+/// Semicircular cents gauge. The static dial (arc, ticks, labels) is drawn once per size with Core Graphics;
+/// the needle is a CAShapeLayer rotated by the GPU, so moving it costs almost nothing on an A8X.
+/// The sweep is ±60° for ±50 cents, with the in-tune zone (±5 cents) drawn to scale.
 private final class TunerGaugeView: UIView {
+    enum NeedleState {
+        case idle
+        case stale
+        case active
+        case inTune
+    }
+
+    private static let referenceSize = CGSize(width: 332, height: 188)
+    private let halfSweep: CGFloat = .pi / 3.0
+
+    private let needleLayer = CAShapeLayer()
+    private let hubLayer = CAShapeLayer()
+    private var laidOutSize: CGSize = .zero
+    private var state: NeedleState = .idle
     private var cents: Double = 0
-    private var isDetected: Bool = false
-    private var isInTune: Bool = false
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         backgroundColor = .clear
         isOpaque = false
+        contentMode = .redraw
+        layer.addSublayer(needleLayer)
+        layer.addSublayer(hubLayer)
+        isAccessibilityElement = true
+        accessibilityLabel = "Aguja del afinador"
+        accessibilityTraits = .updatesFrequently
+        applyColors()
     }
 
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }
 
-    func update(cents: Double, isDetected: Bool, isInTune: Bool) {
-        self.cents = cents
-        self.isDetected = isDetected
-        self.isInTune = isInTune
-        setNeedsDisplay()
+    private var geometry: (center: CGPoint, radius: CGFloat, scale: CGFloat) {
+        let ref = TunerGaugeView.referenceSize
+        let scale = max(0.1, min(bounds.width / ref.width, bounds.height / ref.height))
+        return (CGPoint(x: bounds.midX, y: bounds.height - 22 * scale), 112 * scale, scale)
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard bounds.size != laidOutSize, bounds.width > 0, bounds.height > 0 else { return }
+        laidOutSize = bounds.size
+        let g = geometry
+
+        let tipR = g.radius - 3 * g.scale
+        let reach = tipR + 6
+        let layerBounds = CGRect(x: -reach, y: -reach, width: reach * 2, height: reach * 2)
+
+        let needle = UIBezierPath()
+        let headHalf = 7 * g.scale
+        let tailHalf = 3.2 * g.scale
+        needle.move(to: CGPoint(x: 0, y: -tipR))
+        needle.addLine(to: CGPoint(x: headHalf, y: -tipR * 0.2))
+        needle.addLine(to: CGPoint(x: tailHalf, y: 14 * g.scale))
+        needle.addLine(to: CGPoint(x: -tailHalf, y: 14 * g.scale))
+        needle.addLine(to: CGPoint(x: -headHalf, y: -tipR * 0.2))
+        needle.close()
+
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        needleLayer.bounds = layerBounds
+        needleLayer.position = g.center
+        needleLayer.path = needle.cgPath
+        needleLayer.lineJoin = .round
+        needleLayer.lineWidth = 1
+
+        hubLayer.bounds = layerBounds
+        hubLayer.position = g.center
+        let hubD = 16 * g.scale
+        hubLayer.path = UIBezierPath(ovalIn: CGRect(x: -hubD / 2, y: -hubD / 2, width: hubD, height: hubD)).cgPath
+        hubLayer.lineWidth = max(2.2, 3 * g.scale)
+        CATransaction.commit()
+
+        applyColors()
+        setNeedle(cents: cents, state: state)
+    }
+
+    func setNeedle(cents newCents: Double, state newState: NeedleState) {
+        cents = newCents
+        let clamped = max(-50.0, min(50.0, newCents))
+        let angle = CGFloat(clamped / 50.0) * halfSweep
+
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        needleLayer.transform = CATransform3DMakeRotation(angle, 0, 0, 1)
+        if newState != state {
+            state = newState
+            applyColors()
+        }
+        CATransaction.commit()
+    }
+
+    private func applyColors() {
+        let fill: UIColor
+        let hubStroke: UIColor
+        switch state {
+        case .idle:
+            fill = UIColor(white: 1, alpha: 0.28)
+            hubStroke = AtrilColors.textMuted
+        case .stale:
+            fill = UIColor(white: 1, alpha: 0.55)
+            hubStroke = AtrilColors.textMuted
+        case .active:
+            fill = AtrilColors.textPrimary
+            hubStroke = AtrilColors.gold
+        case .inTune:
+            fill = AtrilColors.green
+            hubStroke = AtrilColors.green
+        }
+        needleLayer.fillColor = fill.cgColor
+        needleLayer.strokeColor = UIColor(white: 0.05, alpha: 0.6).cgColor
+        hubLayer.fillColor = AtrilColors.bgPrimary.cgColor
+        hubLayer.strokeColor = hubStroke.cgColor
     }
 
     override func draw(_ rect: CGRect) {
-        guard let ctx = UIGraphicsGetCurrentContext() else { return }
-        let scale = min(rect.width / 332.0, rect.height / 188.0)
-        let center = CGPoint(x: rect.width / 2.0, y: rect.height - 22 * scale)
-        let radius: CGFloat = 112 * scale
+        let g = geometry
+        let center = g.center
+        let radius = g.radius
+        let scale = g.scale
+        let top = -CGFloat.pi / 2.0
 
-        let startAngle = -CGFloat.pi / 2.0 - CGFloat.pi / 4.0
-        let endAngle = -CGFloat.pi / 2.0 + CGFloat.pi / 4.0
-
-        let bgArc = UIBezierPath(arcCenter: center, radius: radius, startAngle: startAngle, endAngle: endAngle, clockwise: true)
+        let track = UIBezierPath(arcCenter: center, radius: radius, startAngle: top - halfSweep, endAngle: top + halfSweep, clockwise: true)
         UIColor(white: 1, alpha: 0.12).setStroke()
-        bgArc.lineWidth = max(7, 11 * scale)
-        bgArc.lineCapStyle = .round
-        bgArc.stroke()
+        track.lineWidth = max(7, 11 * scale)
+        track.lineCapStyle = .round
+        track.stroke()
 
-        let greenDelta = CGFloat.pi * 0.045
-        let greenArc = UIBezierPath(
-            arcCenter: center,
-            radius: radius,
-            startAngle: -CGFloat.pi / 2.0 - greenDelta,
-            endAngle: -CGFloat.pi / 2.0 + greenDelta,
-            clockwise: true
-        )
-        AtrilColors.green.withAlphaComponent(isInTune ? 1.0 : 0.78).setStroke()
-        greenArc.lineWidth = max(7, 11 * scale)
-        greenArc.lineCapStyle = .round
-        greenArc.stroke()
+        // In-tune zone: ±5 cents, to scale.
+        let greenDelta = halfSweep * (5.0 / 50.0)
+        let zone = UIBezierPath(arcCenter: center, radius: radius, startAngle: top - greenDelta, endAngle: top + greenDelta, clockwise: true)
+        AtrilColors.green.withAlphaComponent(0.85).setStroke()
+        zone.lineWidth = max(7, 11 * scale)
+        zone.lineCapStyle = .round
+        zone.stroke()
 
-        for frac in [-1.0, -0.5, -0.2, 0.0, 0.2, 0.5, 1.0] as [CGFloat] {
-            let angle = -CGFloat.pi / 2.0 + frac * (CGFloat.pi / 4.0)
-            let innerR = radius - (frac == 0 ? 14 : 11) * scale
-            let outerR = radius + (frac == 0 ? 8 : 5) * scale
+        for c in stride(from: -50, through: 50, by: 5) {
+            let frac = CGFloat(c) / 50.0
+            let angle = top + frac * halfSweep
+            let isCenter = c == 0
+            let isMajor = c % 25 == 0
+            let innerR = radius - (isCenter ? 16 : (isMajor ? 13 : 10)) * scale
+            let outerR = radius + (isCenter ? 9 : (isMajor ? 6 : 4)) * scale
             let tick = UIBezierPath()
             tick.move(to: CGPoint(x: center.x + cos(angle) * innerR, y: center.y + sin(angle) * innerR))
             tick.addLine(to: CGPoint(x: center.x + cos(angle) * outerR, y: center.y + sin(angle) * outerR))
-            (frac == 0 ? AtrilColors.green : UIColor(white: 1, alpha: 0.26)).setStroke()
-            tick.lineWidth = frac == 0 ? 2.5 : 1.5
+            (isCenter ? AtrilColors.green : UIColor(white: 1, alpha: isMajor ? 0.34 : 0.2)).setStroke()
+            tick.lineWidth = isCenter ? 2.5 : (isMajor ? 1.8 : 1.2)
             tick.lineCapStyle = .round
             tick.stroke()
         }
@@ -686,67 +957,35 @@ private final class TunerGaugeView: UIView {
             ("+25", 0.5, AtrilColors.textMuted),
             ("+50", 1.0, AtrilColors.textMuted)
         ]
-
         for item in labels {
-            let angle = -CGFloat.pi / 2.0 + item.frac * (CGFloat.pi / 4.0)
-            let labelRadius = radius + 24 * scale
-            let lx = center.x + cos(angle) * labelRadius
-            let ly = center.y + sin(angle) * labelRadius
+            let angle = top + item.frac * halfSweep
+            let labelRadius = radius + 26 * scale
             let attrs: [NSAttributedString.Key: Any] = [
                 .font: UIFont.monospacedDigitSystemFont(ofSize: max(9.5, (item.frac == 0 ? 12.5 : 11) * scale), weight: item.frac == 0 ? .bold : .medium),
                 .foregroundColor: item.color
             ]
-            let sz = (item.text as NSString).size(withAttributes: attrs)
-            (item.text as NSString).draw(at: CGPoint(x: lx - sz.width / 2, y: ly - sz.height / 2), withAttributes: attrs)
+            let size = (item.text as NSString).size(withAttributes: attrs)
+            let point = CGPoint(
+                x: center.x + cos(angle) * labelRadius - size.width / 2,
+                y: center.y + sin(angle) * labelRadius - size.height / 2
+            )
+            (item.text as NSString).draw(at: point, withAttributes: attrs)
         }
 
-        let clampedCents = isDetected ? max(-50.0, min(50.0, cents)) : 0.0
-        let needleAngle = -CGFloat.pi / 2.0 + CGFloat(clampedCents / 50.0) * (CGFloat.pi / 4.0)
-        let ux = cos(needleAngle)
-        let uy = sin(needleAngle)
-        let px = -uy
-        let py = ux
-
-        let tipR = radius - 3 * scale
-        let headBaseR = radius - 22 * scale
-        let tailBaseR: CGFloat = 10 * scale
-        let tailHalfW: CGFloat = 3.4 * scale
-        let neckHalfW: CGFloat = 1.6 * scale
-        let wingHalfW: CGFloat = 7.2 * scale
-
-        let tipPt = CGPoint(x: center.x + ux * tipR, y: center.y + uy * tipR)
-        let headNeckPt = CGPoint(x: center.x + ux * (headBaseR + 3 * scale), y: center.y + uy * (headBaseR + 3 * scale))
-
-        let arrowPath = UIBezierPath()
-        arrowPath.move(to: CGPoint(x: center.x + ux * tailBaseR + px * tailHalfW, y: center.y + uy * tailBaseR + py * tailHalfW))
-        arrowPath.addLine(to: CGPoint(x: headNeckPt.x + px * neckHalfW, y: headNeckPt.y + py * neckHalfW))
-        arrowPath.addLine(to: CGPoint(x: center.x + ux * headBaseR + px * wingHalfW, y: center.y + uy * headBaseR + py * wingHalfW))
-        arrowPath.addLine(to: tipPt)
-        arrowPath.addLine(to: CGPoint(x: center.x + ux * headBaseR - px * wingHalfW, y: center.y + uy * headBaseR - py * wingHalfW))
-        arrowPath.addLine(to: CGPoint(x: headNeckPt.x - px * neckHalfW, y: headNeckPt.y - py * neckHalfW))
-        arrowPath.addLine(to: CGPoint(x: center.x + ux * tailBaseR - px * tailHalfW, y: center.y + uy * tailBaseR - py * tailHalfW))
-        arrowPath.close()
-
-        let arrowColor: UIColor = isInTune
-            ? AtrilColors.green
-            : (isDetected ? AtrilColors.textPrimary : AtrilColors.textSecondary)
-
-        ctx.saveGState()
-        arrowColor.setFill()
-        arrowPath.fill()
-        UIColor(white: 0.05, alpha: 0.65).setStroke()
-        arrowPath.lineWidth = 1.0
-        arrowPath.lineJoinStyle = .round
-        arrowPath.stroke()
-
-        let pivotD = 16 * scale
-        let pivotRect = CGRect(x: center.x - pivotD / 2, y: center.y - pivotD / 2, width: pivotD, height: pivotD)
-        let pivot = UIBezierPath(ovalIn: pivotRect)
-        AtrilColors.bgPrimary.setFill()
-        pivot.fill()
-        (isInTune ? AtrilColors.green : AtrilColors.gold).setStroke()
-        pivot.lineWidth = max(2.2, 3.0 * scale)
-        pivot.stroke()
-        ctx.restoreGState()
+        // Flat / sharp glyphs at the ends of the dial.
+        let glyphAttrs: [NSAttributedString.Key: Any] = [
+            .font: UIFont.systemFont(ofSize: max(14, 18 * scale), weight: .semibold),
+            .foregroundColor: AtrilColors.textSecondary
+        ]
+        for (glyph, frac) in [("♭", CGFloat(-1.0)), ("♯", CGFloat(1.0))] {
+            let angle = top + frac * halfSweep
+            let r = radius - 34 * scale
+            let size = (glyph as NSString).size(withAttributes: glyphAttrs)
+            let point = CGPoint(
+                x: center.x + cos(angle) * r - size.width / 2,
+                y: center.y + sin(angle) * r - size.height / 2
+            )
+            (glyph as NSString).draw(at: point, withAttributes: glyphAttrs)
+        }
     }
 }

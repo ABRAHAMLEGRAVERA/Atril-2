@@ -11,6 +11,8 @@
 		878B0E8F760400122CBA1688 /* MetronomeAudioEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA9271BFCFD3E84BA5C20800 /* MetronomeAudioEngine.swift */; };
 		45E886019728EF66D0D47D5F /* TunerAudioEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BCFD2980AD9FD9B77809FEB /* TunerAudioEngine.swift */; };
 		5743A7341841F17FDC241783 /* MusicStudioMath.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F093717787F71DD2694F3DD /* MusicStudioMath.swift */; };
+		16AE5945A77465B486B485CC /* TunerTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB30A6C21A0AE18A220E2DBD /* TunerTracker.swift */; };
+		77378D34DFB42BFD63786D7A /* PitchDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B656887CDE8A0409B1747F4 /* PitchDetector.swift */; };
 		142D332DF017D284527C9A40 /* NoteLogic.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87532F3909BA08C0AE6664DE /* NoteLogic.swift */; };
 		57D0125040E1F1DC8A5C413B /* MusicModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCDE11DF66702D14DEADB1E6 /* MusicModels.swift */; };
 		E440F0B8368EB1F370056AD4 /* AtrilRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6B1F0DFD5C7A54F54C8C4F4 /* AtrilRepository.swift */; };
@@ -21,6 +23,7 @@
 		9DBDFB92A2D49B1EB321C9A1 /* ClickViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F5AF9CF3CC87E6E1EA6BF83 /* ClickViewController.swift */; };
 		A70831DA1469079894F62FF1 /* InlineSheetViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAABAE25AAB9ED5AF7EA2EBC /* InlineSheetViews.swift */; };
 		365E878E4970BB495101C671 /* InlineTextBlockView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 555269FF9D72B0E5A463532E /* InlineTextBlockView.swift */; };
+		0DE34D5F3DF45020B548B0DE /* SheetReorderController.swift in Sources */ = {isa = PBXBuildFile; fileRef = C792B1F6387F059260C1DD84 /* SheetReorderController.swift */; };
 		D46756984DD7361F28709F6E /* NoteEditorViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3A53C36C1077641AF9CC2C9 /* NoteEditorViewController.swift */; };
 		4A953D0E3718576BD4046475 /* MainTabBarController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C014796FF0EB535AA3A249E /* MainTabBarController.swift */; };
 		76F72AD1DA5F23A43312D946 /* NotesSplitContainerViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B012126953E8F7E12146B141 /* NotesSplitContainerViewController.swift */; };
@@ -61,6 +64,8 @@
 		FA9271BFCFD3E84BA5C20800 /* MetronomeAudioEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MetronomeAudioEngine.swift; path = ATRIL/Audio/MetronomeAudioEngine.swift; sourceTree = SOURCE_ROOT; };
 		7BCFD2980AD9FD9B77809FEB /* TunerAudioEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TunerAudioEngine.swift; path = ATRIL/Audio/TunerAudioEngine.swift; sourceTree = SOURCE_ROOT; };
 		7F093717787F71DD2694F3DD /* MusicStudioMath.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MusicStudioMath.swift; path = ATRIL/Logic/MusicStudioMath.swift; sourceTree = SOURCE_ROOT; };
+		FB30A6C21A0AE18A220E2DBD /* TunerTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TunerTracker.swift; path = ATRIL/Logic/TunerTracker.swift; sourceTree = SOURCE_ROOT; };
+		2B656887CDE8A0409B1747F4 /* PitchDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PitchDetector.swift; path = ATRIL/Logic/PitchDetector.swift; sourceTree = SOURCE_ROOT; };
 		87532F3909BA08C0AE6664DE /* NoteLogic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = NoteLogic.swift; path = ATRIL/Logic/NoteLogic.swift; sourceTree = SOURCE_ROOT; };
 		CCDE11DF66702D14DEADB1E6 /* MusicModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MusicModels.swift; path = ATRIL/Models/MusicModels.swift; sourceTree = SOURCE_ROOT; };
 		F6B1F0DFD5C7A54F54C8C4F4 /* AtrilRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AtrilRepository.swift; path = ATRIL/Storage/AtrilRepository.swift; sourceTree = SOURCE_ROOT; };
@@ -71,6 +76,7 @@
 		9F5AF9CF3CC87E6E1EA6BF83 /* ClickViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ClickViewController.swift; path = ATRIL/UI/Click/ClickViewController.swift; sourceTree = SOURCE_ROOT; };
 		BAABAE25AAB9ED5AF7EA2EBC /* InlineSheetViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = InlineSheetViews.swift; path = ATRIL/UI/Editor/InlineSheetViews.swift; sourceTree = SOURCE_ROOT; };
 		555269FF9D72B0E5A463532E /* InlineTextBlockView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = InlineTextBlockView.swift; path = ATRIL/UI/Editor/InlineTextBlockView.swift; sourceTree = SOURCE_ROOT; };
+		C792B1F6387F059260C1DD84 /* SheetReorderController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SheetReorderController.swift; path = ATRIL/UI/Editor/SheetReorderController.swift; sourceTree = SOURCE_ROOT; };
 		A3A53C36C1077641AF9CC2C9 /* NoteEditorViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = NoteEditorViewController.swift; path = ATRIL/UI/Editor/NoteEditorViewController.swift; sourceTree = SOURCE_ROOT; };
 		0C014796FF0EB535AA3A249E /* MainTabBarController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MainTabBarController.swift; path = ATRIL/UI/Main/MainTabBarController.swift; sourceTree = SOURCE_ROOT; };
 		B012126953E8F7E12146B141 /* NotesSplitContainerViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = NotesSplitContainerViewController.swift; path = ATRIL/UI/Main/NotesSplitContainerViewController.swift; sourceTree = SOURCE_ROOT; };
@@ -169,6 +175,8 @@
 			isa = PBXGroup;
 			children = (
 				7F093717787F71DD2694F3DD /* MusicStudioMath.swift */,
+				FB30A6C21A0AE18A220E2DBD /* TunerTracker.swift */,
+				2B656887CDE8A0409B1747F4 /* PitchDetector.swift */,
 				87532F3909BA08C0AE6664DE /* NoteLogic.swift */,
 			);
 			name = Logic;
@@ -214,6 +222,7 @@
 			children = (
 				BAABAE25AAB9ED5AF7EA2EBC /* InlineSheetViews.swift */,
 				555269FF9D72B0E5A463532E /* InlineTextBlockView.swift */,
+				C792B1F6387F059260C1DD84 /* SheetReorderController.swift */,
 				A3A53C36C1077641AF9CC2C9 /* NoteEditorViewController.swift */,
 			);
 			name = Editor;
@@ -415,6 +424,8 @@
 				878B0E8F760400122CBA1688 /* MetronomeAudioEngine.swift in Sources */,
 				45E886019728EF66D0D47D5F /* TunerAudioEngine.swift in Sources */,
 				5743A7341841F17FDC241783 /* MusicStudioMath.swift in Sources */,
+				16AE5945A77465B486B485CC /* TunerTracker.swift in Sources */,
+				77378D34DFB42BFD63786D7A /* PitchDetector.swift in Sources */,
 				142D332DF017D284527C9A40 /* NoteLogic.swift in Sources */,
 				57D0125040E1F1DC8A5C413B /* MusicModels.swift in Sources */,
 				E440F0B8368EB1F370056AD4 /* AtrilRepository.swift in Sources */,
@@ -425,6 +436,7 @@
 				9DBDFB92A2D49B1EB321C9A1 /* ClickViewController.swift in Sources */,
 				A70831DA1469079894F62FF1 /* InlineSheetViews.swift in Sources */,
 				365E878E4970BB495101C671 /* InlineTextBlockView.swift in Sources */,
+				0DE34D5F3DF45020B548B0DE /* SheetReorderController.swift in Sources */,
 				D46756984DD7361F28709F6E /* NoteEditorViewController.swift in Sources */,
 				4A953D0E3718576BD4046475 /* MainTabBarController.swift in Sources */,
 				76F72AD1DA5F23A43312D946 /* NotesSplitContainerViewController.swift in Sources */,

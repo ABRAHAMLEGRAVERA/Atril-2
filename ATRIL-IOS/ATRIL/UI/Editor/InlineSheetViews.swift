@@ -6,7 +6,7 @@ final class InlineImageSheetView: UIView {
     private let attachment: NoteAttachment
     private let imageView = UIImageView()
     private var aspectConstraint: NSLayoutConstraint
-    private let removeButton = UIButton(type: .system)
+    private let removeButton = AtrilButton(type: .system)
     private let errorLabel = UILabel()
     private let spinner = UIActivityIndicatorView(style: .medium)
     private var loadedWidth: CGFloat = 0
@@ -129,7 +129,7 @@ final class InlineImageSheetView: UIView {
 final class InlinePdfSheetView: UIView {
     private let attachment: NoteAttachment
     private let pagesStack = UIStackView()
-    private let removeButton = UIButton(type: .system)
+    private let removeButton = AtrilButton(type: .system)
     private var pageViews: [(pageNum: Int, imageView: UIImageView, ratioConstraint: NSLayoutConstraint, errorLabel: UILabel)] = []
     private var loadedWidth: CGFloat = 0
 

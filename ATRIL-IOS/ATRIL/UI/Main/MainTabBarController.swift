@@ -15,9 +15,9 @@ final class MainTabBarController: UIViewController, MetronomeObserver {
     private var dockHeightConstraint: NSLayoutConstraint!
     private var dockHiddenByKeyboard = false
 
-    private let notesTabBtn = UIButton(type: .system)
-    private let clickTabBtn = UIButton(type: .system)
-    private let tunerTabBtn = UIButton(type: .system)
+    private let notesTabBtn = AtrilButton(type: .system)
+    private let clickTabBtn = AtrilButton(type: .system)
+    private let tunerTabBtn = AtrilButton(type: .system)
 
     override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
 

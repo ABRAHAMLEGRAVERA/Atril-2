@@ -18,14 +18,14 @@ final class NotesListViewController: UIViewController, UITableViewDataSource, UI
     private var openSwipeNoteId: String?
 
     private let logoView = AtrilLogoView()
-    private let addButton = UIButton(type: .system)
+    private let addButton = AtrilButton(type: .system)
     private let searchField = UITextField()
     private let filterControl = UISegmentedControl(items: ["Todas", "Fijadas"])
     private let tableView = UITableView(frame: .zero, style: .plain)
     private let emptyLabel = UILabel()
-    private let emptyCreateBtn = UIButton(type: .system)
+    private let emptyCreateBtn = AtrilButton(type: .system)
     private let emptyStack = UIStackView()
-    private let storageButton = UIButton(type: .system)
+    private let storageButton = AtrilButton(type: .system)
     private let storageBytesLabel = UILabel()
 
     override func viewDidLoad() {

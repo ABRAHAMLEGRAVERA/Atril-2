@@ -89,7 +89,7 @@ enum RhythmicSubdivision: String, Codable, CaseIterable, Equatable {
     }
 }
 
-enum TunerInstrument: String, Equatable {
+enum TunerInstrument: String, Equatable, CaseIterable {
     case guitar
     case bass
 }
@@ -113,8 +113,37 @@ struct DetectedNoteInfo: Equatable {
     let label: String
     let frequency: Double
     let targetFrequency: Double
+    /// Deviation clamped to ±50 cents (gauge range).
+    let cents: Double
+    /// Deviation without clamping, relative to `targetFrequency`.
+    let rawCents: Double
+    let status: TuningStatus
+}
+
+/// A named set of open-string pitches for one instrument.
+struct TunerTuning: Equatable {
+    let id: String
+    let name: String
+    let instrument: TunerInstrument
+    let strings: [TunerStringSpec]
+}
+
+/// Single, internally consistent tuner reading. Frequency, note, cents and needle position
+/// are all derived from the same smoothed pitch value so the UI can never disagree with itself.
+struct TunerReading: Equatable {
+    let midi: Int
+    let noteName: String
+    let octave: Int
+    let label: String
+    /// Smoothed frequency in Hz (same value that drives the needle).
+    let frequency: Double
+    let targetFrequency: Double
+    /// Smoothed deviation in cents relative to the displayed note (not clamped).
     let cents: Double
     let status: TuningStatus
+    let isLocked: Bool
+
+    var needleCents: Double { return max(-50.0, min(50.0, cents)) }
 }
 
 struct AppPreferences: Codable, Equatable {

@@ -7,7 +7,7 @@ final class ClickViewController: UIViewController, MetronomeObserver {
 
     private let scrollView = UIScrollView()
     private let headerSigLabel = UILabel()
-    private let goToNotesBtn = UIButton(type: .system)
+    private let goToNotesBtn = AtrilButton(type: .system)
 
     // Visual Pulse Beacon
     private let pulseRingContainer = UIView()
@@ -24,8 +24,8 @@ final class ClickViewController: UIViewController, MetronomeObserver {
     private let bpmSlider = UISlider()
     private let sigControl = UISegmentedControl(items: ["4/4", "3/4", "6/8"])
     private var subdivisionButtons: [(RhythmicSubdivision, UIButton, SubdivisionIconView, UILabel)] = []
-    private let tapButton = UIButton(type: .system)
-    private let startStopButton = UIButton(type: .system)
+    private let tapButton = AtrilButton(type: .system)
+    private let startStopButton = AtrilButton(type: .system)
     private let hintLabel = UILabel()
 
     private let adaptiveGrid = UIStackView()
@@ -284,7 +284,7 @@ final class ClickViewController: UIViewController, MetronomeObserver {
         ])
 
         for sub in RhythmicSubdivision.allCases {
-            let btn = UIButton(type: .system)
+            let btn = AtrilButton(type: .system)
             btn.layer.cornerRadius = 9
             btn.heightAnchor.constraint(equalToConstant: 40).isActive = true
             btn.addTarget(self, action: #selector(handleSubdivisionTap(_:)), for: .touchUpInside)
@@ -396,7 +396,7 @@ final class ClickViewController: UIViewController, MetronomeObserver {
     }
 
     private func makeStepBtn(_ title: String, delta: Int) -> UIButton {
-        let btn = UIButton(type: .system)
+        let btn = AtrilButton(type: .system)
         btn.setTitle(title, for: .normal)
         btn.setTitleColor(AtrilColors.textPrimary, for: .normal)
         btn.titleLabel?.font = .monospacedDigitSystemFont(ofSize: 13, weight: .semibold)
@@ -485,7 +485,7 @@ final class ClickViewController: UIViewController, MetronomeObserver {
             padButtons.forEach { $0.removeFromSuperview() }
             padButtons.removeAll()
             for i in 0..<accents.count {
-                let btn = UIButton(type: .system)
+                let btn = AtrilButton(type: .system)
                 btn.tag = i
                 btn.layer.cornerRadius = 12
                 btn.layer.borderWidth = 1

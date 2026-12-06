@@ -218,3 +218,30 @@ final class VisualBeatDotsView: UIView {
         }
     }
 }
+
+/// Design tokens shared by every screen so the whole app reads as one product.
+enum AtrilMetrics {
+    static let cornerSmall: CGFloat = 9
+    static let cornerMedium: CGFloat = 12
+    static let cornerLarge: CGFloat = 16
+    static let spacing: CGFloat = 8
+    static let pressScale: CGFloat = 0.96
+}
+
+/// UIButton with cheap, consistent touch feedback (transform + alpha only: no blur, no shadows).
+class AtrilButton: UIButton {
+    override var isHighlighted: Bool {
+        didSet {
+            guard oldValue != isHighlighted else { return }
+            let pressed = isHighlighted
+            UIView.animate(
+                withDuration: pressed ? 0.08 : 0.16,
+                delay: 0,
+                options: [.allowUserInteraction, .beginFromCurrentState]
+            ) {
+                self.transform = pressed ? CGAffineTransform(scaleX: AtrilMetrics.pressScale, y: AtrilMetrics.pressScale) : .identity
+                self.alpha = pressed ? 0.82 : 1.0
+            }
+        }
+    }
+}

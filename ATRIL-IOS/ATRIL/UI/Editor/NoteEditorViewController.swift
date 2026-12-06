@@ -11,6 +11,7 @@ protocol NoteEditorDelegate: AnyObject {
     func noteEditorDidImportItems(_ noteId: String, items: [(fileName: String, mimeType: String?, data: Data)], insertContext: (blockId: String?, cursorPos: Int?))
     func noteEditorDidFailImport(_ message: String)
     func noteEditorDidRemoveAttachment(_ noteId: String, attachmentId: String)
+    func noteEditorDidMoveSheet(_ noteId: String, attachmentId: String, target: SheetDropTarget)
     func noteEditorDidOpenReader(_ noteId: String, attachmentId: String, pageNumber: Int)
 }
 
@@ -19,6 +20,7 @@ final class NoteEditorViewController: UIViewController,
     UIDocumentPickerDelegate,
     PHPickerViewControllerDelegate,
     UIDropInteractionDelegate,
+    SheetReorderDelegate,
     MetronomeObserver {
 
     weak var delegate: NoteEditorDelegate?
@@ -30,29 +32,30 @@ final class NoteEditorViewController: UIViewController,
     private var studyBarOpen: Bool = false
     private var importingFiles: Bool = false
 
+    private var reorderController: SheetReorderController?
     private var cursorContext: (blockId: String?, cursorPos: Int?) = (nil, nil)
     private var renderedBlocksSignature: String = ""
 
     // Toolbar
     private let toolbar = UIView()
-    private let backButton = UIButton(type: .system)
-    private let sidebarToggleButton = UIButton(type: .system)
-    private let liveModeButton = UIButton(type: .system)
-    private let studyToggleButton = UIButton(type: .system)
+    private let backButton = AtrilButton(type: .system)
+    private let sidebarToggleButton = AtrilButton(type: .system)
+    private let liveModeButton = AtrilButton(type: .system)
+    private let studyToggleButton = AtrilButton(type: .system)
     private let studyToggleBpmLabel = UILabel()
-    private let addFileButton = UIButton(type: .system)
+    private let addFileButton = AtrilButton(type: .system)
 
     // Study Click Strip
     private let studyStrip = UIView()
     private var studyStripHeightZero: NSLayoutConstraint!
-    private let studyPlayBtn = UIButton(type: .system)
+    private let studyPlayBtn = AtrilButton(type: .system)
     private let studyBpmNumberLabel = UILabel()
     private let studyBpmSuffixLabel = UILabel()
     private let studySlider = UISlider()
-    private let studyMinus1Btn = UIButton(type: .system)
-    private let studyPlus1Btn = UIButton(type: .system)
+    private let studyMinus1Btn = AtrilButton(type: .system)
+    private let studyPlus1Btn = AtrilButton(type: .system)
     private let studyDotsView = VisualBeatDotsView(size: .md)
-    private let studyAdjustBtn = UIButton(type: .system)
+    private let studyAdjustBtn = AtrilButton(type: .system)
 
     // Document Canvas
     private let scrollView = UIScrollView()
@@ -63,7 +66,7 @@ final class NoteEditorViewController: UIViewController,
 
     // Empty State
     private let emptyLabel = UILabel()
-    private let emptyCreateBtn = UIButton(type: .system)
+    private let emptyCreateBtn = AtrilButton(type: .system)
     private let emptyView = UIStackView()
     var onEmptyCreateNote: (() -> Void)?
 
@@ -81,6 +84,10 @@ final class NoteEditorViewController: UIViewController,
         setupStudyStrip()
         setupScrollCanvas()
         setupEmptyState()
+
+        let reorder = SheetReorderController(scrollView: scrollView, container: contentContainer, blocksStack: blocksStack, overlayHost: view)
+        reorder.delegate = self
+        reorderController = reorder
 
         view.addInteraction(UIDropInteraction(delegate: self))
         MetronomeAudioEngine.shared.addObserver(self)
@@ -587,6 +594,7 @@ final class NoteEditorViewController: UIViewController,
         }
 
         renderedBlocksSignature = signature
+        reorderController?.update(blocks: blocks)
         blocksStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         let attById = Dictionary(uniqueKeysWithValues: note.attachments.map { ($0.id, $0) })
 
@@ -619,6 +627,7 @@ final class NoteEditorViewController: UIViewController,
                         guard let nId = self?.note?.id else { return }
                         self?.delegate?.noteEditorDidRemoveAttachment(nId, attachmentId: id)
                     }
+                    reorderController?.attach(to: imgCard, attachmentId: att.id)
                     blocksStack.addArrangedSubview(imgCard)
                 } else {
                     let pdfCard = InlinePdfSheetView(attachment: att)
@@ -630,6 +639,7 @@ final class NoteEditorViewController: UIViewController,
                         guard let nId = self?.note?.id else { return }
                         self?.delegate?.noteEditorDidRemoveAttachment(nId, attachmentId: id)
                     }
+                    reorderController?.attach(to: pdfCard, attachmentId: att.id)
                     blocksStack.addArrangedSubview(pdfCard)
                 }
             }
@@ -979,6 +989,13 @@ final class NoteEditorViewController: UIViewController,
                 self?.delegate?.noteEditorDidImportItems(noteId, items: sorted, insertContext: ctx)
             }
         }
+    }
+
+    // MARK: - SheetReorderDelegate
+
+    func sheetReorder(didDrop attachmentId: String, target: SheetDropTarget) {
+        guard let noteId = note?.id else { return }
+        delegate?.noteEditorDidMoveSheet(noteId, attachmentId: attachmentId, target: target)
     }
 
     // MARK: - MetronomeObserver

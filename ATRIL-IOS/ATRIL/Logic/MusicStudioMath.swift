@@ -1,4 +1,3 @@
-import Accelerate
 import Foundation
 
 enum MusicStudioMath {
@@ -10,21 +9,82 @@ enum MusicStudioMath {
         "F#", "G", "G#", "A", "A#", "B"
     ]
 
+    private static func spec(_ label: String, _ midi: Int) -> TunerStringSpec {
+        return TunerStringSpec(id: label, label: label, midi: midi)
+    }
+
     static let guitarStrings: [TunerStringSpec] = [
-        TunerStringSpec(id: "E2", label: "E2", midi: 40),
-        TunerStringSpec(id: "A2", label: "A2", midi: 45),
-        TunerStringSpec(id: "D3", label: "D3", midi: 50),
-        TunerStringSpec(id: "G3", label: "G3", midi: 55),
-        TunerStringSpec(id: "B3", label: "B3", midi: 59),
-        TunerStringSpec(id: "E4", label: "E4", midi: 64)
+        spec("E2", 40), spec("A2", 45), spec("D3", 50),
+        spec("G3", 55), spec("B3", 59), spec("E4", 64)
     ]
 
     static let bassStrings: [TunerStringSpec] = [
-        TunerStringSpec(id: "E1", label: "E1", midi: 28),
-        TunerStringSpec(id: "A1", label: "A1", midi: 33),
-        TunerStringSpec(id: "D2", label: "D2", midi: 38),
-        TunerStringSpec(id: "G2", label: "G2", midi: 43)
+        spec("E1", 28), spec("A1", 33), spec("D2", 38), spec("G2", 43)
     ]
+
+    static let guitarTunings: [TunerTuning] = [
+        TunerTuning(id: "guitar-standard", name: "Estándar (EADGBE)", instrument: .guitar, strings: guitarStrings),
+        TunerTuning(id: "guitar-drop-d", name: "Drop D (DADGBE)", instrument: .guitar, strings: [
+            spec("D2", 38), spec("A2", 45), spec("D3", 50), spec("G3", 55), spec("B3", 59), spec("E4", 64)
+        ]),
+        TunerTuning(id: "guitar-half-down", name: "Medio tono abajo (Eb)", instrument: .guitar, strings: [
+            spec("Eb2", 39), spec("Ab2", 44), spec("Db3", 49), spec("Gb3", 54), spec("Bb3", 58), spec("Eb4", 63)
+        ]),
+        TunerTuning(id: "guitar-dadgad", name: "DADGAD", instrument: .guitar, strings: [
+            spec("D2", 38), spec("A2", 45), spec("D3", 50), spec("G3", 55), spec("A3", 57), spec("D4", 62)
+        ])
+    ]
+
+    static let bassTunings: [TunerTuning] = [
+        TunerTuning(id: "bass-standard", name: "Estándar 4 cuerdas (EADG)", instrument: .bass, strings: bassStrings),
+        TunerTuning(id: "bass-five", name: "5 cuerdas (BEADG)", instrument: .bass, strings: [
+            spec("B0", 23), spec("E1", 28), spec("A1", 33), spec("D2", 38), spec("G2", 43)
+        ]),
+        TunerTuning(id: "bass-drop-d", name: "Drop D (DADG)", instrument: .bass, strings: [
+            spec("D1", 26), spec("A1", 33), spec("D2", 38), spec("G2", 43)
+        ])
+    ]
+
+    static func tunings(for instrument: TunerInstrument) -> [TunerTuning] {
+        return instrument == .guitar ? guitarTunings : bassTunings
+    }
+
+    static func defaultTuning(for instrument: TunerInstrument) -> TunerTuning {
+        return tunings(for: instrument)[0]
+    }
+
+    static func tuning(withId id: String?, instrument: TunerInstrument) -> TunerTuning {
+        return tunings(for: instrument).first { $0.id == id } ?? defaultTuning(for: instrument)
+    }
+
+    /// Fundamental search band used by the pitch detector in free (chromatic) mode.
+    static func freeSearchRange(for instrument: TunerInstrument) -> ClosedRange<Double> {
+        switch instrument {
+        case .guitar: return 60.0...1100.0
+        case .bass: return 28.0...420.0
+        }
+    }
+
+    /// Search band around a locked string (±7 semitones) so harmonics/sub-harmonics outside it can never win.
+    static func lockedSearchRange(targetFrequency: Double) -> ClosedRange<Double> {
+        let lo = max(20.0, targetFrequency / 1.5)
+        let hi = min(2000.0, targetFrequency * 1.5)
+        return lo...max(lo + 1.0, hi)
+    }
+
+    /// Index of the string whose pitch is closest (in cents) to `frequency`, only if within `maxCents`.
+    static func nearestStringIndex(frequency: Double, strings: [TunerStringSpec], a4Hz: Double = 440.0, maxCents: Double = 300.0) -> Int? {
+        guard frequency.isFinite, frequency > 0 else { return nil }
+        var best: (idx: Int, dist: Double)?
+        for (idx, spec) in strings.enumerated() {
+            let dist = abs(centsBetween(frequency, target: midiToFrequency(spec.midi, a4Hz: a4Hz)))
+            if best == nil || dist < best!.dist {
+                best = (idx, dist)
+            }
+        }
+        guard let found = best, found.dist <= maxCents else { return nil }
+        return found.idx
+    }
 
     static func clampBpm(_ bpm: Int) -> Int {
         return max(bpmMin, min(bpmMax, bpm))
@@ -120,6 +180,10 @@ enum MusicStudioMath {
         return a4Hz * pow(2.0, Double(midi - 69) / 12.0)
     }
 
+    static func midiFloatToFrequency(_ midi: Double, a4Hz: Double = 440.0) -> Double {
+        return a4Hz * pow(2.0, (midi - 69.0) / 12.0)
+    }
+
     static func frequencyToMidiFloat(_ freq: Double, a4Hz: Double = 440.0) -> Double {
         return 69.0 + 12.0 * log2(freq / a4Hz)
     }
@@ -162,111 +226,8 @@ enum MusicStudioMath {
             frequency: freq,
             targetFrequency: targetFreq,
             cents: cents,
+            rawCents: rawCents,
             status: status
         )
-    }
-
-    /// Hardware-accelerated (vDSP) YIN cumulative mean normalized difference pitch detector.
-    /// Tuned for guitar & bass fundamentals (E1 ~ 41.2 Hz up to ~1200 Hz) with DC removal
-    /// and harmonic octave-error rejection.
-    static func detectPitchYIN(samples: [Float], sampleRate: Double, rmsThreshold: Float = 0.006) -> Double? {
-        let len = samples.count
-        guard len >= 512, sampleRate > 0 else { return nil }
-
-        // Remove DC offset and measure RMS using hardware NEON vDSP
-        var centered = samples
-        var mean: Float = 0
-        vDSP_meanv(samples, 1, &mean, vDSP_Length(len))
-        var negMean = -mean
-        vDSP_vsadd(samples, 1, &negMean, &centered, 1, vDSP_Length(len))
-
-        var rms: Float = 0
-        vDSP_rmsqv(centered, 1, &rms, vDSP_Length(len))
-        guard rms >= rmsThreshold else { return nil }
-
-        let halfLen = len / 2
-        let minTau = max(8, Int(sampleRate / 1200.0))
-        let maxTau = min(halfLen - 2, Int(sampleRate / 34.0))
-        guard maxTau > minTau else { return nil }
-
-        var diff = [Float](repeating: 0, count: maxTau + 1)
-        let windowLen = vDSP_Length(halfLen)
-        centered.withUnsafeBufferPointer { buf in
-            guard let base = buf.baseAddress else { return }
-            for tau in minTau...maxTau {
-                var dist: Float = 0
-                vDSP_distancesq(base, 1, base + tau, 1, &dist, windowLen)
-                diff[tau] = dist
-            }
-        }
-
-        var cmndf = [Float](repeating: 1.0, count: maxTau + 1)
-        var runningSum: Float = 0
-        for tau in minTau...maxTau {
-            runningSum += diff[tau]
-            cmndf[tau] = runningSum > 0 ? (diff[tau] * Float(tau - minTau + 1)) / runningSum : 1.0
-        }
-
-        let threshold: Float = 0.13
-        var foundTau = -1
-        var tau = minTau
-        while tau < maxTau {
-            if cmndf[tau] < threshold {
-                while tau + 1 < maxTau && cmndf[tau + 1] < cmndf[tau] {
-                    tau += 1
-                }
-                foundTau = tau
-                break
-            }
-            tau += 1
-        }
-
-        if foundTau == -1 {
-            var bestTau = minTau
-            var bestVal = cmndf[minTau]
-            for t in (minTau + 1)...maxTau {
-                if cmndf[t] < bestVal {
-                    bestVal = cmndf[t]
-                    bestTau = t
-                }
-            }
-            guard bestVal <= 0.21 else { return nil }
-            foundTau = bestTau
-        }
-
-        // Prevent octave-up lock when 2nd harmonic is temporarily stronger (common on acoustic/bass E1 & A1)
-        let doubledApprox = foundTau * 2
-        if doubledApprox + 4 <= maxTau {
-            let low = max(minTau, Int(Double(foundTau) * 1.88))
-            let high = min(maxTau, Int(Double(foundTau) * 2.12))
-            if low <= high {
-                var subTau = low
-                var subVal = cmndf[low]
-                for t in low...high where cmndf[t] < subVal {
-                    subVal = cmndf[t]
-                    subTau = t
-                }
-                if subVal < 0.18 && subVal <= cmndf[foundTau] + 0.04 {
-                    foundTau = subTau
-                }
-            }
-        }
-
-        var betterTau = Double(foundTau)
-        if foundTau > minTau && foundTau < maxTau {
-            let s0 = Double(cmndf[foundTau - 1])
-            let s1 = Double(cmndf[foundTau])
-            let s2 = Double(cmndf[foundTau + 1])
-            let denom = 2.0 * s1 - s2 - s0
-            if abs(denom) > 1e-9 {
-                let shift = (s2 - s0) / (2.0 * denom)
-                if abs(shift) <= 1.0 {
-                    betterTau = Double(foundTau) + shift
-                }
-            }
-        }
-
-        guard betterTau > 0 else { return nil }
-        return sampleRate / betterTau
     }
 }

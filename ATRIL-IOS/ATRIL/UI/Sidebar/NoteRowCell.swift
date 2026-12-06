@@ -14,10 +14,10 @@ final class NoteRowCell: UITableViewCell {
     var onDidCloseSwipe: ((String) -> Void)?
 
     private let actionsStack = UIStackView()
-    private let pinButton = UIButton(type: .system)
+    private let pinButton = AtrilButton(type: .system)
     private let pinIconView = UIImageView()
     private let pinTitleLabel = UILabel()
-    private let deleteButton = UIButton(type: .system)
+    private let deleteButton = AtrilButton(type: .system)
 
     private let cardView = UIView()
     private let titleLabel = UILabel()

@@ -13,8 +13,10 @@ final class AtrilRepository {
     private let databaseURL: URL
     private let store: AtrilSQLiteStore
 
-    // Bounded in-memory cache (48 MB ceiling) tuned for iPad Air 2 (2 GB RAM)
+    // Bounded in-memory cache (64 MB ceiling) tuned for iPad Air 2 (2 GB RAM)
     private let renderCache = NSCache<NSString, UIImage>()
+    /// Open PDF documents (max 2), touched only on `pdfRenderQueue`, so pages open without re-parsing the file.
+    private var pdfDocCache: [String: PDFDocument] = [:]
     private let pdfRenderQueue = DispatchQueue(label: "com.atril.pdf.render", qos: .userInitiated)
     private let fileIOQueue = DispatchQueue(label: "com.atril.file.io", qos: .userInitiated)
 
@@ -35,7 +37,7 @@ final class AtrilRepository {
             self.store = try! AtrilSQLiteStore(databaseURL: fallbackURL)
         }
 
-        renderCache.totalCostLimit = 48 * 1024 * 1024
+        renderCache.totalCostLimit = 64 * 1024 * 1024
         renderCache.countLimit = 36
 
         NotificationCenter.default.addObserver(
@@ -52,6 +54,9 @@ final class AtrilRepository {
 
     @objc private func handleMemoryWarning() {
         renderCache.removeAllObjects()
+        pdfRenderQueue.async { [weak self] in
+            self?.pdfDocCache.removeAll()
+        }
     }
 
     func clearRenderCache() {
@@ -173,6 +178,9 @@ final class AtrilRepository {
     func deleteBinary(forAttachmentId attachmentId: String) {
         let url = attachmentURL(for: attachmentId)
         try? fileManager.removeItem(at: url)
+        pdfRenderQueue.async { [weak self] in
+            self?.pdfDocCache.removeValue(forKey: attachmentId)
+        }
     }
 
     // MARK: - Image Optimization (16 GB iPad Air 2 Storage Protection)
@@ -286,27 +294,12 @@ final class AtrilRepository {
                 if rendered == nil {
                     rendered = UIImage(contentsOfFile: url.path)
                 }
-            } else if let pdfDoc = PDFDocument(url: url) ?? self.loadBinaryData(forAttachmentId: attachment.id).flatMap({ PDFDocument(data: $0) }),
-                      let page = pdfDoc.page(at: max(0, pageNumber - 1)) {
-                let rawBounds = page.bounds(for: .cropBox)
-                let rotated = (page.rotation % 180) != 0
-                let effectiveW = rotated ? rawBounds.height : rawBounds.width
-                let effectiveH = rotated ? rawBounds.width : rawBounds.height
-                let aspect = effectiveW > 0 ? (effectiveH / effectiveW) : 1.33
+            } else if let page = self.cachedPdfPage(for: attachment, pageNumber: pageNumber) {
+                let aspect = self.pageAspect(page)
                 let renderW = CGFloat(min(1800, pixelWidth))
                 let renderH = max(120, (renderW * aspect).rounded())
-                let targetSize = CGSize(width: renderW, height: renderH)
-
-                let thumb = page.thumbnail(of: targetSize, for: .cropBox)
-                let format = UIGraphicsImageRendererFormat()
-                format.scale = 1.0
-                format.opaque = true
-                let renderer = UIGraphicsImageRenderer(size: targetSize, format: format)
-                rendered = renderer.image { ctx in
-                    UIColor.white.setFill()
-                    ctx.fill(CGRect(origin: .zero, size: targetSize))
-                    thumb.draw(in: CGRect(origin: .zero, size: targetSize))
-                }
+                rendered = self.drawPdfPage(page, fullSize: CGSize(width: renderW, height: renderH),
+                                            region: CGRect(x: 0, y: 0, width: renderW, height: renderH))
             }
 
             if let img = rendered {
@@ -316,6 +309,144 @@ final class AtrilRepository {
             DispatchQueue.main.async {
                 completion(rendered)
             }
+        }
+    }
+
+    // MARK: - PDF page rendering (CGPDF, no intermediate bitmap copies)
+
+    /// Must be called on `pdfRenderQueue`.
+    private func cachedPdfPage(for attachment: NoteAttachment, pageNumber: Int) -> PDFPage? {
+        let doc: PDFDocument
+        if let cached = pdfDocCache[attachment.id] {
+            doc = cached
+        } else {
+            let url = attachmentURL(for: attachment.id)
+            guard let opened = PDFDocument(url: url)
+                ?? loadBinaryData(forAttachmentId: attachment.id).flatMap({ PDFDocument(data: $0) }) else { return nil }
+            if pdfDocCache.count >= 2 { pdfDocCache.removeAll() }
+            pdfDocCache[attachment.id] = opened
+            doc = opened
+        }
+        return doc.page(at: max(0, pageNumber - 1))
+    }
+
+    /// Height / width of the page as displayed (rotation applied).
+    private func pageAspect(_ page: PDFPage) -> CGFloat {
+        let bounds = page.bounds(for: .cropBox)
+        let rotated = abs(page.rotation) % 180 != 0
+        let w = rotated ? bounds.height : bounds.width
+        let h = rotated ? bounds.width : bounds.height
+        return w > 0 && h > 0 ? h / w : 1.33
+    }
+
+    /// Draws `region` (top-left origin, in pixels) of the page scaled to `fullSize` pixels.
+    /// Only the region is allocated, so zoomed detail tiles stay small.
+    private func drawPdfPage(_ page: PDFPage, fullSize: CGSize, region: CGRect) -> UIImage? {
+        guard fullSize.width > 0, fullSize.height > 0, region.width >= 1, region.height >= 1 else { return nil }
+        guard let cgPage = page.pageRef else {
+            guard region.size == fullSize else { return nil }
+            return page.thumbnail(of: fullSize, for: .cropBox)
+        }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1.0
+        format.opaque = true
+        let renderer = UIGraphicsImageRenderer(size: region.size, format: format)
+        return renderer.image { ctx in
+            let cg = ctx.cgContext
+            UIColor.white.setFill()
+            cg.fill(CGRect(origin: .zero, size: region.size))
+            cg.saveGState()
+            cg.translateBy(x: 0, y: region.height)
+            cg.scaleBy(x: 1, y: -1)
+            cg.translateBy(x: -region.minX, y: -(fullSize.height - region.maxY))
+            let transform = cgPage.getDrawingTransform(
+                .cropBox,
+                rect: CGRect(origin: .zero, size: fullSize),
+                rotate: 0,
+                preserveAspectRatio: true
+            )
+            cg.concatenate(transform)
+            cg.interpolationQuality = .high
+            cg.drawPDFPage(cgPage)
+            cg.restoreGState()
+        }
+    }
+
+    /// Renders a page (or image) so that it fits `fitSize` (points) at `scale`, keeping aspect ratio.
+    /// This is what the reader uses: the bitmap matches the screen, never more.
+    func renderPage(
+        for attachment: NoteAttachment,
+        pageNumber: Int,
+        fitSize: CGSize,
+        scale: CGFloat,
+        completion: @escaping (UIImage?) -> Void
+    ) {
+        let clampedScale = min(2.0, max(1.0, scale))
+        let fitW = max(200, fitSize.width * clampedScale)
+        let fitH = max(200, fitSize.height * clampedScale)
+        let key = "\(attachment.id):p\(pageNumber):fit\(Int(fitW))x\(Int(fitH))" as NSString
+
+        if let cached = renderCache.object(forKey: key) {
+            completion(cached)
+            return
+        }
+
+        pdfRenderQueue.async { [weak self] in
+            guard let self = self else { return }
+            if let cached = self.renderCache.object(forKey: key) {
+                DispatchQueue.main.async { completion(cached) }
+                return
+            }
+            var rendered: UIImage?
+            if attachment.kind == .image {
+                let url = self.attachmentURL(for: attachment.id)
+                if let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary) {
+                    let opts: [CFString: Any] = [
+                        kCGImageSourceCreateThumbnailFromImageAlways: true,
+                        kCGImageSourceShouldCacheImmediately: true,
+                        kCGImageSourceCreateThumbnailWithTransform: true,
+                        kCGImageSourceThumbnailMaxPixelSize: min(2400, max(fitW, fitH))
+                    ]
+                    if let cgImg = CGImageSourceCreateThumbnailAtIndex(source, 0, opts as CFDictionary) {
+                        rendered = UIImage(cgImage: cgImg)
+                    }
+                }
+            } else if let page = self.cachedPdfPage(for: attachment, pageNumber: pageNumber) {
+                let aspect = self.pageAspect(page)
+                var pxW = min(fitW, fitH / aspect)
+                pxW = min(pxW, 2400)
+                let pxH = (pxW * aspect).rounded()
+                let size = CGSize(width: pxW.rounded(), height: pxH)
+                rendered = self.drawPdfPage(page, fullSize: size, region: CGRect(origin: .zero, size: size))
+            }
+            if let img = rendered {
+                let cost = Int(img.size.width * img.size.height * img.scale * img.scale * 4)
+                self.renderCache.setObject(img, forKey: key, cost: max(1024, cost))
+            }
+            DispatchQueue.main.async { completion(rendered) }
+        }
+    }
+
+    /// Renders only `region` of a PDF page whose full rendering would be `fullSize` pixels (zoom detail tile).
+    /// Not cached: the reader keeps a single overlay tile.
+    func renderPdfRegion(
+        for attachment: NoteAttachment,
+        pageNumber: Int,
+        fullSize: CGSize,
+        region: CGRect,
+        completion: @escaping (UIImage?) -> Void
+    ) {
+        guard attachment.kind == .pdf, region.width * region.height <= 7_000_000 else {
+            completion(nil)
+            return
+        }
+        pdfRenderQueue.async { [weak self] in
+            guard let self = self else { return }
+            var image: UIImage?
+            if let page = self.cachedPdfPage(for: attachment, pageNumber: pageNumber) {
+                image = self.drawPdfPage(page, fullSize: fullSize, region: region)
+            }
+            DispatchQueue.main.async { completion(image) }
         }
     }
 
@@ -518,6 +649,9 @@ final class AtrilRepository {
         }
 
         renderCache.removeAllObjects()
+        pdfRenderQueue.async { [weak self] in
+            self?.pdfDocCache.removeAll()
+        }
         return manifest.notes.count
     }
 }

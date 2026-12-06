@@ -505,6 +505,38 @@ final class NotesSplitContainerViewController: UIViewController,
         refreshChildUI()
     }
 
+    func noteEditorDidMoveSheet(_ noteId: String, attachmentId: String, target: SheetDropTarget) {
+        guard let idx = allNotes.firstIndex(where: { $0.id == noteId }) else { return }
+        flushPendingSaves()
+        var note = allNotes[idx]
+        let current = NoteLogic.normalizeNoteBlocks(note)
+        guard let moved = NoteLogic.moveSheet(current, attachmentId: attachmentId, to: target) else {
+            showToast("No se pudo mover el archivo.", isError: true)
+            refreshChildUI()
+            return
+        }
+        guard moved != current else {
+            refreshChildUI()
+            return
+        }
+        guard NoteLogic.sheetIdsPreserved(before: current, after: moved) else {
+            showToast("Movimiento cancelado para proteger tus archivos.", isError: true)
+            refreshChildUI()
+            return
+        }
+        note.blocks = moved
+        note.body = NoteLogic.deriveBodyFromBlocks(moved)
+        note.attachments = NoteLogic.orderAttachmentsByBlocks(moved, attachments: note.attachments)
+        note.updatedAt = Int64(Date().timeIntervalSince1970 * 1000)
+        allNotes[idx] = note
+        do {
+            try AtrilRepository.shared.saveNote(note)
+        } catch {
+            showToast("No se pudo guardar el nuevo orden.", isError: true)
+        }
+        refreshChildUI()
+    }
+
     func noteEditorDidOpenReader(_ noteId: String, attachmentId: String, pageNumber: Int) {
         guard let note = allNotes.first(where: { $0.id == noteId }), !note.attachments.isEmpty else { return }
         let reader = FastSheetReaderViewController(
