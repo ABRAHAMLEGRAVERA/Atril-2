@@ -74,7 +74,7 @@ final class FastSheetReaderViewController: UIViewController,
         view.backgroundColor = .black
 
         setupPager()
-        setupOverlayControls()
+        configureReaderOverlayControls()
         setupNavigationGestures()
         MetronomeAudioEngine.shared.addObserver(self)
         syncUI()
@@ -136,6 +136,151 @@ final class FastSheetReaderViewController: UIViewController,
             pager.bottomAnchor.constraint(equalTo: view.bottomAnchor),
             pager.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             pager.trailingAnchor.constraint(equalTo: view.trailingAnchor)
+        ])
+    }
+
+    private func configureReaderOverlayControls() {
+        let guide = view.safeAreaLayoutGuide
+
+        // Top-right close button
+        let xCfg = UIImage.SymbolConfiguration(pointSize: 16, weight: .bold)
+        closeButton.setImage(UIImage(systemName: "xmark", withConfiguration: xCfg), for: .normal)
+        closeButton.tintColor = .white
+        closeButton.backgroundColor = UIColor.black.withAlphaComponent(0.65)
+        closeButton.layer.cornerRadius = 22
+        closeButton.layer.borderWidth = 1
+        closeButton.layer.borderColor = UIColor(white: 1, alpha: 0.16).cgColor
+        closeButton.accessibilityLabel = "Cerrar lector"
+        closeButton.addTarget(self, action: #selector(handleCloseTap), for: .touchUpInside)
+        closeButton.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(closeButton)
+
+        // Top-left study click capsule (hidden in liveMode)
+        studyContainer.axis = .horizontal
+        studyContainer.alignment = .center
+        studyContainer.spacing = 6
+        studyContainer.isHidden = liveMode
+        studyContainer.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(studyContainer)
+
+        let gaugeCfg = UIImage.SymbolConfiguration(pointSize: 16, weight: .semibold)
+        collapsedGaugeButton.setImage(UIImage(systemName: "speedometer", withConfiguration: gaugeCfg), for: .normal)
+        collapsedGaugeButton.tintColor = UIColor(white: 1, alpha: 0.72)
+        collapsedGaugeButton.backgroundColor = UIColor.black.withAlphaComponent(0.55)
+        collapsedGaugeButton.layer.cornerRadius = 22
+        collapsedGaugeButton.layer.borderWidth = 1
+        collapsedGaugeButton.layer.borderColor = UIColor(white: 1, alpha: 0.14).cgColor
+        collapsedGaugeButton.accessibilityLabel = "Click de estudio"
+        collapsedGaugeButton.addTarget(self, action: #selector(handleExpandStudyTap), for: .touchUpInside)
+        collapsedGaugeButton.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            collapsedGaugeButton.widthAnchor.constraint(equalToConstant: 44),
+            collapsedGaugeButton.heightAnchor.constraint(equalToConstant: 44)
+        ])
+
+        // Expanded study pill
+        expandedPill.backgroundColor = UIColor.black.withAlphaComponent(0.78)
+        expandedPill.layer.cornerRadius = 21
+        expandedPill.layer.borderWidth = 1
+        expandedPill.layer.borderColor = UIColor(white: 1, alpha: 0.16).cgColor
+        expandedPill.translatesAutoresizingMaskIntoConstraints = false
+
+        pillPlayButton.layer.cornerRadius = 17
+        pillPlayButton.addTarget(self, action: #selector(handleToggleClickTap), for: .touchUpInside)
+        pillPlayButton.translatesAutoresizingMaskIntoConstraints = false
+
+        pillBpmLabel.font = .monospacedDigitSystemFont(ofSize: 13, weight: .bold)
+        pillBpmLabel.textColor = .white
+        pillBpmLabel.textAlignment = .center
+        pillBpmLabel.translatesAutoresizingMaskIntoConstraints = false
+        pillBpmLabel.widthAnchor.constraint(greaterThanOrEqualToConstant: 30).isActive = true
+
+        configureMiniCircleBtn(pillMinusBtn, title: "−", action: #selector(handleMinusTap))
+        configureMiniCircleBtn(pillPlusBtn, title: "+", action: #selector(handlePlusTap))
+
+        let smXCfg = UIImage.SymbolConfiguration(pointSize: 12, weight: .bold)
+        pillCloseBtn.setImage(UIImage(systemName: "xmark", withConfiguration: smXCfg), for: .normal)
+        pillCloseBtn.tintColor = UIColor(white: 1, alpha: 0.75)
+        pillCloseBtn.addTarget(self, action: #selector(handleCollapseStudyTap), for: .touchUpInside)
+        pillCloseBtn.translatesAutoresizingMaskIntoConstraints = false
+
+        let pillStack = UIStackView(arrangedSubviews: [pillPlayButton, pillBpmLabel, pillMinusBtn, pillPlusBtn, pillCloseBtn])
+        pillStack.axis = .horizontal
+        pillStack.alignment = .center
+        pillStack.spacing = 6
+        pillStack.translatesAutoresizingMaskIntoConstraints = false
+        expandedPill.addSubview(pillStack)
+
+        NSLayoutConstraint.activate([
+            pillPlayButton.widthAnchor.constraint(equalToConstant: 34),
+            pillPlayButton.heightAnchor.constraint(equalToConstant: 34),
+            pillCloseBtn.widthAnchor.constraint(equalToConstant: 32),
+            pillCloseBtn.heightAnchor.constraint(equalToConstant: 32),
+            pillStack.topAnchor.constraint(equalTo: expandedPill.topAnchor, constant: 4),
+            pillStack.bottomAnchor.constraint(equalTo: expandedPill.bottomAnchor, constant: -4),
+            pillStack.leadingAnchor.constraint(equalTo: expandedPill.leadingAnchor, constant: 5),
+            pillStack.trailingAnchor.constraint(equalTo: expandedPill.trailingAnchor, constant: -6)
+        ])
+
+        dotsPill.backgroundColor = UIColor.black.withAlphaComponent(0.72)
+        dotsPill.layer.cornerRadius = 15
+        dotsPill.layer.borderWidth = 1
+        dotsPill.layer.borderColor = UIColor(white: 1, alpha: 0.16).cgColor
+        dotsPill.isUserInteractionEnabled = false
+        dotsPill.translatesAutoresizingMaskIntoConstraints = false
+        visualDots.translatesAutoresizingMaskIntoConstraints = false
+        dotsPill.addSubview(visualDots)
+        NSLayoutConstraint.activate([
+            visualDots.topAnchor.constraint(equalTo: dotsPill.topAnchor, constant: 8),
+            visualDots.bottomAnchor.constraint(equalTo: dotsPill.bottomAnchor, constant: -8),
+            visualDots.leadingAnchor.constraint(equalTo: dotsPill.leadingAnchor, constant: 10),
+            visualDots.trailingAnchor.constraint(equalTo: dotsPill.trailingAnchor, constant: -10)
+        ])
+
+        studyContainer.addArrangedSubview(collapsedGaugeButton)
+        studyContainer.addArrangedSubview(expandedPill)
+        studyContainer.addArrangedSubview(dotsPill)
+
+        // Discreet page indicator (flat, translucent, no blur: cheap on the A8X).
+        pageBadgeLabel.backgroundColor = UIColor.black.withAlphaComponent(0.5)
+        pageBadgeLabel.textColor = UIColor(white: 1, alpha: 0.82)
+        pageBadgeLabel.font = .monospacedDigitSystemFont(ofSize: 11.5, weight: .medium)
+        pageBadgeLabel.textAlignment = .center
+        pageBadgeLabel.layer.cornerRadius = 10
+        pageBadgeLabel.clipsToBounds = true
+        pageBadgeLabel.isUserInteractionEnabled = false
+        pageBadgeLabel.alpha = 0
+        pageBadgeLabel.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(pageBadgeLabel)
+
+        NSLayoutConstraint.activate([
+            closeButton.topAnchor.constraint(equalTo: guide.topAnchor, constant: 12),
+            closeButton.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -14),
+            closeButton.widthAnchor.constraint(equalToConstant: 44),
+            closeButton.heightAnchor.constraint(equalToConstant: 44),
+
+            studyContainer.topAnchor.constraint(equalTo: guide.topAnchor, constant: 12),
+            studyContainer.leadingAnchor.constraint(equalTo: guide.leadingAnchor, constant: 14),
+            studyContainer.trailingAnchor.constraint(lessThanOrEqualTo: closeButton.leadingAnchor, constant: -8),
+
+            pageBadgeLabel.bottomAnchor.constraint(equalTo: guide.bottomAnchor, constant: -12),
+            pageBadgeLabel.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            pageBadgeLabel.widthAnchor.constraint(greaterThanOrEqualToConstant: 56),
+            pageBadgeLabel.heightAnchor.constraint(equalToConstant: 22)
+        ])
+    }
+
+    private func configureMiniCircleBtn(_ btn: UIButton, title: String, action: Selector) {
+        btn.setTitle(title, for: .normal)
+        btn.setTitleColor(.white, for: .normal)
+        btn.titleLabel?.font = .monospacedDigitSystemFont(ofSize: 14, weight: .semibold)
+        btn.backgroundColor = UIColor(white: 1, alpha: 0.12)
+        btn.layer.cornerRadius = 17
+        btn.addTarget(self, action: action, for: .touchUpInside)
+        btn.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            btn.widthAnchor.constraint(equalToConstant: 34),
+            btn.heightAnchor.constraint(equalToConstant: 34)
         ])
     }
 
