@@ -658,9 +658,15 @@ final class AtrilRepository {
 
         // Data-safety order: write the new files first, replace the database inside its transaction, and only then
         // delete the old files that are no longer referenced. A failure at any step leaves the previous data intact.
-        let previousAttachmentIds: Set<String> = replaceAll
-            ? Set(try store.fetchAllNotes().flatMap { $0.attachments.map { $0.id } })
-            : []
+        var previousAttachmentIds = Set<String>()
+        if replaceAll {
+            let oldNotes = try store.fetchAllNotes()
+            for note in oldNotes {
+                for att in note.attachments {
+                    previousAttachmentIds.insert(att.id)
+                }
+            }
+        }
 
         for entry in fileEntries {
             let components = entry.path.split(separator: "/")

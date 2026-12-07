@@ -217,31 +217,31 @@ final class SheetReorderController: NSObject, UIGestureRecognizerDelegate {
         if block.type == .sheet {
             if block.attachmentId == movingAttachmentId { return nil }
             if point.y < frame.midY {
-                return (.before(blockId: block.id), frame.minY - gap)
+                return (target: .before(blockId: block.id), indicatorY: frame.minY - gap)
             }
-            return (.after(blockId: block.id), frame.maxY + gap)
+            return (target: .after(blockId: block.id), indicatorY: frame.maxY + gap)
         }
 
         // Text block.
         let edge = min(16, frame.height / 2)
         if point.y <= frame.minY + edge {
-            return (.before(blockId: block.id), frame.minY - gap)
+            return (target: .before(blockId: block.id), indicatorY: frame.minY - gap)
         }
         if point.y >= frame.maxY - edge {
-            return (.after(blockId: block.id), frame.maxY + gap)
+            return (target: .after(blockId: block.id), indicatorY: frame.maxY + gap)
         }
         guard let textView = views[idx] as? InlineTextBlockView else { return nil }
         let local = container.convert(point, to: textView)
         guard let drop = textView.dropPosition(atPointInSelf: local) else { return nil }
         let length = (textView.currentText as NSString).length
         if drop.offset <= 0 {
-            return (.before(blockId: block.id), frame.minY - gap)
+            return (target: .before(blockId: block.id), indicatorY: frame.minY - gap)
         }
         if drop.offset >= length {
-            return (.after(blockId: block.id), frame.maxY + gap)
+            return (target: .after(blockId: block.id), indicatorY: frame.maxY + gap)
         }
         let lineY = textView.convert(CGPoint(x: 0, y: drop.lineY), to: container).y
-        return (.inText(blockId: block.id, utf16Offset: drop.offset), lineY - 2)
+        return (target: .inText(blockId: block.id, utf16Offset: drop.offset), indicatorY: lineY - 2)
     }
 
     // MARK: - Indicator

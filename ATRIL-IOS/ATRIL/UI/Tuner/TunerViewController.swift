@@ -424,7 +424,7 @@ final class TunerViewController: UIViewController {
                     btn.accessibilityLabel = "Cuerda \(spec.label)"
                     btn.addTarget(self, action: #selector(handleStringTap(_:)), for: .touchUpInside)
                     row.addArrangedSubview(btn)
-                    stringButtons.append((spec, btn))
+                    stringButtons.append((spec: spec, button: btn))
                 } else {
                     // Keep column widths equal on the last, partially filled row.
                     let spacer = UIView()
