@@ -33,6 +33,9 @@ final class PitchDetector {
     /// Minimum normalized peak height to report a pitch (rejects noise / unvoiced sounds).
     var clarityThreshold: Float = 0.78
 
+    /// RMS of the last analysed window (valid even when no pitch was reported); used for the adaptive noise gate.
+    private(set) var lastRMS: Float = 0
+
     private let capacity: Int
     private var centered: [Float]
     private var squaresPrefix: [Double]
@@ -68,6 +71,7 @@ final class PitchDetector {
 
         var rms: Float = 0
         vDSP_rmsqv(centered, 1, &rms, vDSP_Length(n))
+        lastRMS = rms.isFinite ? rms : 0
         guard rms.isFinite, rms >= rmsGate else { return nil }
 
         // Prefix sums of squares make the NSDF normalizer O(1) per lag.

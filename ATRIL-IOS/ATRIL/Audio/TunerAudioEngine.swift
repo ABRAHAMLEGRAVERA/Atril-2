@@ -38,6 +38,8 @@ final class TunerAudioEngine {
     private var lastAnalysisTime: CFAbsoluteTime = 0
     private var suppressUntil: TimeInterval = 0
     private var searchRange: ClosedRange<Double> = MusicStudioMath.freeSearchRange(for: .guitar)
+    /// Slow estimate of the room's background level; the gate follows it so noisy rooms don't produce false pitches.
+    private var noiseFloor: Float = 0.002
     private var captureGeneration = 0
     /// Only touched on the main thread; analysis closures capture their own copy.
     private var callbacks: Callbacks?
@@ -222,6 +224,7 @@ final class TunerAudioEngine {
                 self.ringFilled = 0
                 self.lastAnalysisTime = 0
                 self.suppressUntil = 0
+                self.noiseFloor = 0.002
                 for i in 0..<self.ringBuffer.count { self.ringBuffer[i] = 0 }
             }
 
@@ -262,12 +265,21 @@ final class TunerAudioEngine {
 
         copyRingInOrder()
         let range = searchRange
-        if let estimate = detector.detect(
+        let gate = min(0.02, max(0.004, noiseFloor * 2.5))
+        let detected = detector.detect(
             samples: orderedScratch,
             sampleRate: sampleRate,
             minFrequency: range.lowerBound,
-            maxFrequency: range.upperBound
-        ) {
+            maxFrequency: range.upperBound,
+            rmsGate: gate
+        )
+        if detected == nil {
+            let level = detector.lastRMS
+            if level < 0.03 {
+                noiseFloor = noiseFloor * 0.95 + level * 0.05
+            }
+        }
+        if let estimate = detected {
             let sample = PitchSample(
                 frequency: estimate.frequency,
                 clarity: estimate.clarity,

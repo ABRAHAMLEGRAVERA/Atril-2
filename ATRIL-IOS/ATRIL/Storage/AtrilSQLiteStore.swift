@@ -202,7 +202,9 @@ final class AtrilSQLiteStore {
                     }
                     sqlite3_finalize(stmt)
                 }
-                sqlite3_exec(db, "COMMIT;", nil, nil, nil)
+                guard sqlite3_exec(db, "COMMIT;", nil, nil, nil) == SQLITE_OK else {
+                    throw AtrilSQLiteError.stepFailed(String(cString: sqlite3_errmsg(db)))
+                }
             } catch {
                 sqlite3_exec(db, "ROLLBACK;", nil, nil, nil)
                 throw error

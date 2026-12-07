@@ -524,7 +524,7 @@ final class TunerViewController: UIViewController {
 
     private func handlePitch(_ sample: PitchSample) {
         guard listening else { return }
-        guard let r = tracker.process(frequency: sample.frequency, at: sample.timestamp) else { return }
+        guard let r = tracker.process(frequency: sample.frequency, clarity: sample.clarity, rms: sample.rms, at: sample.timestamp) else { return }
         let previousStatus = reading?.status
         reading = r
         needleTarget = r.needleCents
@@ -557,8 +557,15 @@ final class TunerViewController: UIViewController {
         if label.text != text { label.text = text }
     }
 
+    /// Integer shown for the cents readout. It only changes when the value moves clearly past the current digit,
+    /// so the number does not flicker between neighbours when the pitch sits near a rounding boundary.
+    private var shownCents: Int = 0
+
     private func signedCentsText(_ cents: Double) -> String {
-        let rounded = Int(cents.rounded())
+        if abs(cents - Double(shownCents)) > 0.75 || reading == nil {
+            shownCents = Int(cents.rounded())
+        }
+        let rounded = shownCents
         if rounded == 0 { return "0 cents" }
         return "\(rounded > 0 ? "+" : "−")\(abs(rounded)) cents"
     }

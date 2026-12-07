@@ -5,6 +5,25 @@ import UIKit
 
 /// Central native repository managing SQLite metadata, local FileManager binaries,
 /// A8X 2 GB RAM bounded PDF/image render cache, 16 GB image optimization, and ZIP backup.
+/// Cancellation handle for queued render work. Cancelled work that has not started is skipped entirely and its
+/// completion is never called, so rapid navigation cannot pile up renders or deliver stale pages.
+final class RenderTicket {
+    private let lock = NSLock()
+    private var cancelled = false
+
+    var isCancelled: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return cancelled
+    }
+
+    func cancel() {
+        lock.lock()
+        cancelled = true
+        lock.unlock()
+    }
+}
+
 final class AtrilRepository {
     static let shared = AtrilRepository()
 
@@ -374,27 +393,41 @@ final class AtrilRepository {
 
     /// Renders a page (or image) so that it fits `fitSize` (points) at `scale`, keeping aspect ratio.
     /// This is what the reader uses: the bitmap matches the screen, never more.
+    private func pageCacheKey(_ attachment: NoteAttachment, _ pageNumber: Int, _ fitW: CGFloat, _ fitH: CGFloat) -> NSString {
+        return "\(attachment.id):p\(pageNumber):fit\(Int(fitW))x\(Int(fitH))" as NSString
+    }
+
+    /// Synchronous cache lookup (main thread friendly) for a page rendered earlier at this fit size.
+    func cachedPage(for attachment: NoteAttachment, pageNumber: Int, fitSize: CGSize, scale: CGFloat) -> UIImage? {
+        let clampedScale = min(2.0, max(1.0, scale))
+        let key = pageCacheKey(attachment, pageNumber, max(200, fitSize.width * clampedScale), max(200, fitSize.height * clampedScale))
+        return renderCache.object(forKey: key)
+    }
+
+    /// Completion runs on the main thread, and only if the returned ticket was not cancelled.
+    @discardableResult
     func renderPage(
         for attachment: NoteAttachment,
         pageNumber: Int,
         fitSize: CGSize,
         scale: CGFloat,
         completion: @escaping (UIImage?) -> Void
-    ) {
+    ) -> RenderTicket {
+        let ticket = RenderTicket()
         let clampedScale = min(2.0, max(1.0, scale))
         let fitW = max(200, fitSize.width * clampedScale)
         let fitH = max(200, fitSize.height * clampedScale)
-        let key = "\(attachment.id):p\(pageNumber):fit\(Int(fitW))x\(Int(fitH))" as NSString
+        let key = pageCacheKey(attachment, pageNumber, fitW, fitH)
 
         if let cached = renderCache.object(forKey: key) {
             completion(cached)
-            return
+            return ticket
         }
 
         pdfRenderQueue.async { [weak self] in
-            guard let self = self else { return }
+            guard let self = self, !ticket.isCancelled else { return }
             if let cached = self.renderCache.object(forKey: key) {
-                DispatchQueue.main.async { completion(cached) }
+                DispatchQueue.main.async { if !ticket.isCancelled { completion(cached) } }
                 return
             }
             var rendered: UIImage?
@@ -423,31 +456,35 @@ final class AtrilRepository {
                 let cost = Int(img.size.width * img.size.height * img.scale * img.scale * 4)
                 self.renderCache.setObject(img, forKey: key, cost: max(1024, cost))
             }
-            DispatchQueue.main.async { completion(rendered) }
+            DispatchQueue.main.async { if !ticket.isCancelled { completion(rendered) } }
         }
+        return ticket
     }
 
     /// Renders only `region` of a PDF page whose full rendering would be `fullSize` pixels (zoom detail tile).
     /// Not cached: the reader keeps a single overlay tile.
+    @discardableResult
     func renderPdfRegion(
         for attachment: NoteAttachment,
         pageNumber: Int,
         fullSize: CGSize,
         region: CGRect,
         completion: @escaping (UIImage?) -> Void
-    ) {
+    ) -> RenderTicket {
+        let ticket = RenderTicket()
         guard attachment.kind == .pdf, region.width * region.height <= 7_000_000 else {
             completion(nil)
-            return
+            return ticket
         }
         pdfRenderQueue.async { [weak self] in
-            guard let self = self else { return }
+            guard let self = self, !ticket.isCancelled else { return }
             var image: UIImage?
             if let page = self.cachedPdfPage(for: attachment, pageNumber: pageNumber) {
                 image = self.drawPdfPage(page, fullSize: fullSize, region: region)
             }
-            DispatchQueue.main.async { completion(image) }
+            DispatchQueue.main.async { if !ticket.isCancelled { completion(image) } }
         }
+        return ticket
     }
 
     func loadPdfDocument(for attachmentId: String) -> PDFDocument? {
@@ -619,14 +656,11 @@ final class AtrilRepository {
             throw ZipArchiveError.invalidArchive
         }
 
-        if replaceAll {
-            let oldNotes = try store.fetchAllNotes()
-            for note in oldNotes {
-                for att in note.attachments {
-                    deleteBinary(forAttachmentId: att.id)
-                }
-            }
-        }
+        // Data-safety order: write the new files first, replace the database inside its transaction, and only then
+        // delete the old files that are no longer referenced. A failure at any step leaves the previous data intact.
+        let previousAttachmentIds: Set<String> = replaceAll
+            ? Set(try store.fetchAllNotes().flatMap { $0.attachments.map { $0.id } })
+            : []
 
         for entry in fileEntries {
             let components = entry.path.split(separator: "/")
@@ -638,14 +672,18 @@ final class AtrilRepository {
 
         if replaceAll {
             try store.replaceAllNotes(manifest.notes)
+            let keptIds = Set(manifest.notes.flatMap { $0.attachments.map { $0.id } })
+            for staleId in previousAttachmentIds.subtracting(keptIds) {
+                deleteBinary(forAttachmentId: staleId)
+            }
         } else {
             let existing = try store.fetchAllNotes()
-            var byId = Dictionary(uniqueKeysWithValues: existing.map { ($0.id, $0) })
+            var byId: [String: Note] = [:]
+            for note in existing { byId[note.id] = note }
             for incoming in manifest.notes {
                 byId[incoming.id] = incoming
             }
-            let merged = Array(byId.values)
-            try store.replaceAllNotes(merged)
+            try store.replaceAllNotes(Array(byId.values))
         }
 
         renderCache.removeAllObjects()

@@ -71,7 +71,17 @@ final class TunerTracker {
         var staleSeconds: TimeInterval = 0.25
         var inTuneEnterCents: Double = 5.0
         var inTuneExitCents: Double = 7.0
-        var noteSwitchHysteresisCents: Double = 10.0
+        /// Extra margin (beyond the ±50 cent boundary) before the displayed note may change...
+        var noteSwitchHysteresisCents: Double = 15.0
+        /// ...and the new note must also persist for this many consecutive frames.
+        var noteSwitchFrames: Int = 3
+        /// Frames below this clarity never move the reading once a note is being tracked.
+        var weakClarity: Float = 0.88
+        /// Clarity required to start tracking a note.
+        var acquireClarity: Float = 0.90
+        /// A level jump bigger than this ratio is a pick attack: its (inharmonic) frames are skipped.
+        var onsetRatio: Float = 2.2
+        var onsetSkipFrames: Int = 2
     }
 
     var configuration: Configuration {
@@ -83,12 +93,19 @@ final class TunerTracker {
         didSet {
             if lockedMidi != oldValue {
                 displayMidi = nil
+                pendingMidi = nil
+                pendingCount = 0
                 inTune = false
             }
         }
     }
 
-    private var filter = OneEuroFilter()
+    private var filter = OneEuroFilter(minCutoff: 1.0, beta: 0.05)
+    private var recentCents: [Double] = []
+    private var previousRms: Float = 0
+    private var skipFrames = 0
+    private var pendingMidi: Int?
+    private var pendingCount = 0
     private var startBuffer: [Double] = []
     private var candidate: Double?
     private var candidateCount = 0
@@ -106,9 +123,14 @@ final class TunerTracker {
     func reset() {
         filter.clear()
         startBuffer.removeAll(keepingCapacity: true)
+        recentCents.removeAll(keepingCapacity: true)
         candidate = nil
         candidateCount = 0
         displayMidi = nil
+        pendingMidi = nil
+        pendingCount = 0
+        previousRms = 0
+        skipFrames = 0
         inTune = false
         lastValidTime = -Double.infinity
         reading = nil
@@ -119,19 +141,41 @@ final class TunerTracker {
         return isTracking && (time - lastValidTime) <= configuration.staleSeconds
     }
 
-    /// Feeds one detector frame. Returns the (possibly unchanged) reading, or nil when no track is established yet.
+    /// Convenience for callers/tests that have no level information.
     @discardableResult
     func process(frequency: Double, at time: TimeInterval) -> TunerReading? {
+        return process(frequency: frequency, clarity: 1.0, rms: 0, at: time)
+    }
+
+    /// Feeds one detector frame. Returns the (possibly unchanged) reading, or nil when no track is established yet.
+    @discardableResult
+    func process(frequency: Double, clarity: Float, rms: Float, at time: TimeInterval) -> TunerReading? {
         guard frequency.isFinite, frequency > 0 else { return reading }
+
+        // Pick attacks are broadband and inharmonic: skip the frames right after a sudden level jump.
+        if previousRms > 0, rms > configuration.onsetRatio * previousRms {
+            skipFrames = configuration.onsetSkipFrames
+        }
+        previousRms = rms
+        if skipFrames > 0 {
+            skipFrames -= 1
+            return reading
+        }
+
         let midiFloat = MusicStudioMath.frequencyToMidiFloat(frequency, a4Hz: configuration.a4Hz)
         let sampleCents = midiFloat * 100.0
 
         guard let tracked = filter.value else {
-            // Acquire: two consistent frames avoid latching onto a single spurious detection.
+            // Acquire: two consistent, clean frames avoid latching onto a spurious detection.
+            guard clarity >= configuration.acquireClarity else {
+                startBuffer.removeAll(keepingCapacity: true)
+                return reading
+            }
             startBuffer.append(sampleCents)
             if startBuffer.count > 2 { startBuffer.removeFirst() }
             if startBuffer.count == 2, abs(startBuffer[0] - startBuffer[1]) < configuration.followWindowCents {
                 filter.reset(to: (startBuffer[0] + startBuffer[1]) / 2.0, at: time)
+                recentCents = startBuffer
                 startBuffer.removeAll(keepingCapacity: true)
                 lastValidTime = time
                 rebuildReading()
@@ -139,12 +183,19 @@ final class TunerTracker {
             return reading
         }
 
+        // Weak (noisy / decaying) frames never move the needle and do not extend the track's life.
+        guard clarity >= configuration.weakClarity else { return reading }
+
         let deviation = sampleCents - tracked
         if abs(deviation) <= configuration.followWindowCents {
             candidate = nil
             candidateCount = 0
             lastValidTime = time
-            filter.filter(sampleCents, at: time)
+            // Median of the last three frames removes single-frame spikes before the adaptive filter.
+            recentCents.append(sampleCents)
+            if recentCents.count > 3 { recentCents.removeFirst() }
+            let median = recentCents.sorted()[recentCents.count / 2]
+            filter.filter(median, at: time)
             rebuildReading()
             return reading
         }
@@ -165,10 +216,13 @@ final class TunerTracker {
 
         if candidateCount >= needed, let confirmed = candidate {
             filter.reset(to: confirmed, at: time)
+            recentCents = [confirmed]
             candidate = nil
             candidateCount = 0
             lastValidTime = time
             displayMidi = nil
+            pendingMidi = nil
+            pendingCount = 0
             inTune = false
             rebuildReading()
         }
@@ -199,9 +253,28 @@ final class TunerTracker {
         let midi: Int
         if let locked = lockedMidi {
             midi = locked
-        } else if let current = displayMidi,
-                  abs(smoothedMidi - Double(current)) <= 0.5 + configuration.noteSwitchHysteresisCents / 100.0 {
-            midi = current
+        } else if let current = displayMidi {
+            if abs(smoothedMidi - Double(current)) <= 0.5 + configuration.noteSwitchHysteresisCents / 100.0 {
+                pendingMidi = nil
+                pendingCount = 0
+                midi = current
+            } else {
+                // Beyond the hysteresis band: switch only after several consecutive frames agree.
+                let target = Int(smoothedMidi.rounded())
+                if pendingMidi == target {
+                    pendingCount += 1
+                } else {
+                    pendingMidi = target
+                    pendingCount = 1
+                }
+                if pendingCount >= configuration.noteSwitchFrames {
+                    pendingMidi = nil
+                    pendingCount = 0
+                    midi = target
+                } else {
+                    midi = current
+                }
+            }
         } else {
             midi = Int(smoothedMidi.rounded())
         }

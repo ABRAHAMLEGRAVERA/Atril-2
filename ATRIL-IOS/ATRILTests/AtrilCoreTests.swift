@@ -334,4 +334,96 @@ final class AtrilCoreTests: XCTestCase {
         }
         XCTAssertEqual(bpm, 120)
     }
+
+    // MARK: - Reader navigation (latest request wins)
+
+    func testRapidNavigationClampsAtBothEnds() {
+        var nav = ReaderNavigationState(count: 5, index: 0)
+        XCTAssertNil(nav.request(delta: -1))                     // already on the first page
+        var generations: [Int] = []
+        for _ in 0..<50 {
+            if let g = nav.request(delta: 1) { generations.append(g) }
+        }
+        XCTAssertEqual(nav.targetIndex, 4)                       // clamped to the last page
+        XCTAssertEqual(generations.count, 4)                     // later taps were no-ops: no extra work
+        XCTAssertEqual(generations, [1, 2, 3, 4])
+        for _ in 0..<50 { _ = nav.request(delta: -1) }
+        XCTAssertEqual(nav.targetIndex, 0)
+    }
+
+    func testStaleLoadCompletionsAreRejected() {
+        var nav = ReaderNavigationState(count: 10, index: 0)
+        let g1 = nav.request(delta: 1)!
+        let g2 = nav.request(delta: 1)!
+        let g3 = nav.request(delta: 1)!
+        // Loads finish out of order: only the newest may be committed.
+        XCTAssertFalse(nav.commit(generation: g2))
+        XCTAssertFalse(nav.commit(generation: g1))
+        XCTAssertEqual(nav.displayedIndex, 0)
+        XCTAssertTrue(nav.commit(generation: g3))
+        XCTAssertEqual(nav.displayedIndex, 3)
+        XCTAssertFalse(nav.hasPendingTransition)
+    }
+
+    func testReaderStartsOnClampedIndexAndHandlesEmptyNotes() {
+        XCTAssertEqual(ReaderNavigationState(count: 3, index: 99).targetIndex, 2)
+        XCTAssertEqual(ReaderNavigationState(count: 3, index: -4).targetIndex, 0)
+        var empty = ReaderNavigationState(count: 0, index: 0)
+        XCTAssertNil(empty.request(delta: 1))
+    }
+
+    func testSwipeEnabledOnlyInPortraitAndNotWhenZoomed() {
+        XCTAssertTrue(ReaderNavigationState.isSwipeEnabled(isLandscape: false, isZoomed: false))
+        XCTAssertFalse(ReaderNavigationState.isSwipeEnabled(isLandscape: true, isZoomed: false))
+        XCTAssertFalse(ReaderNavigationState.isSwipeEnabled(isLandscape: false, isZoomed: true))
+        XCTAssertFalse(ReaderNavigationState.isSwipeEnabled(isLandscape: true, isZoomed: true))
+        XCTAssertTrue(ReaderNavigationState.isLandscape(size: CGSize(width: 1024, height: 768)))
+        XCTAssertFalse(ReaderNavigationState.isLandscape(size: CGSize(width: 768, height: 1024)))
+        XCTAssertFalse(ReaderNavigationState.isLandscape(size: CGSize(width: 768, height: 768)))
+    }
+
+    func testRenderTicketCancellation() {
+        let ticket = RenderTicket()
+        XCTAssertFalse(ticket.isCancelled)
+        ticket.cancel()
+        XCTAssertTrue(ticket.isCancelled)
+    }
+
+    // MARK: - Tracker robustness
+
+    func testTrackerIgnoresWeakFramesAndAttackTransients() {
+        let tracker = TunerTracker()
+        var time = 0.0
+        let step = 0.023
+        var reading: TunerReading?
+        for _ in 0..<20 {
+            reading = tracker.process(frequency: 55.0, clarity: 0.97, rms: 0.05, at: time)
+            time += step
+        }
+        XCTAssertEqual(reading?.label, "A1")
+        let before = reading?.cents ?? 0
+        // Weak frame at a wildly different pitch must not move anything.
+        let weak = tracker.process(frequency: 56.5, clarity: 0.80, rms: 0.05, at: time)
+        time += step
+        XCTAssertEqual(weak?.cents ?? 0, before, accuracy: 0.001)
+        // Attack transient (sudden level jump) is skipped.
+        let attack = tracker.process(frequency: 57.0, clarity: 0.95, rms: 0.5, at: time)
+        XCTAssertEqual(attack?.cents ?? 0, before, accuracy: 0.001)
+    }
+
+    func testTrackerNoteLabelDoesNotFlickerNearBoundary() {
+        let tracker = TunerTracker()
+        var time = 0.0
+        var labels = Set<String>()
+        for i in 0..<120 {
+            let wobble = (i % 2 == 0) ? 2.0 : -2.0
+            let cents = 48.0 + wobble                           // right on the A2/A#2 boundary region
+            let f = 110.0 * pow(2.0, cents / 1200.0)
+            if let r = tracker.process(frequency: f, clarity: 0.95, rms: 0.05, at: time) {
+                labels.insert(r.label)
+            }
+            time += 0.023
+        }
+        XCTAssertEqual(labels.count, 1)
+    }
 }
